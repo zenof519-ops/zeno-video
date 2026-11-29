@@ -71,6 +71,20 @@ function normalizedUrl(value: string) {
   return url.toString();
 }
 
+function cloudinaryVideoPublicId(urlValue: string) {
+  const url = new URL(urlValue);
+  const marker = "/video/upload/";
+  const markerIndex = url.pathname.indexOf(marker);
+  if (markerIndex < 0) return null;
+  const segments = url.pathname.slice(markerIndex + marker.length).split("/").filter(Boolean);
+  while (segments.length && (/^v[0-9]+$/.test(segments[0]) || /^(c_|w_|h_|q_|f_|so_|e_|a_|fl_|dpr_|g_|ar_|t_)/.test(segments[0]))) {
+    segments.shift();
+  }
+  if (!segments.length) return null;
+  const joined = segments.join("/").replace(/\.[^/.]+$/, "");
+  try { return decodeURIComponent(joined); } catch { return joined; }
+}
+
 function cloudinaryImagePublicId(urlValue: string) {
   const url = new URL(urlValue);
   const marker = "/image/upload/";
@@ -270,6 +284,198 @@ Deno.serve(async (req: Request) => {
       r2: r2Ok,
       error: configured ? null : "Une ou plusieurs connexions d'hébergement ne sont pas prêtes.",
       details: details.join(" · ")
+    }, 200, origin);
+  }
+
+
+  if (body.announcementId) {
+    const announcementId = String(body.announcementId);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(announcementId)) {
+      return json({ error: "Identifiant d’annonce invalide." }, 400, origin);
+    }
+
+    const { data: announcement, error: announcementError } = await supabase
+      .from("video_announcements")
+      .select("id,title,media_type,cover_url,video_provider,video_url")
+      .eq("id", announcementId)
+      .maybeSingle();
+    if (announcementError) return json({ error: "Impossible de lire l’annonce : " + announcementError.message }, 500, origin);
+    if (!announcement) return json({ error: "Cette annonce n’existe plus dans Supabase." }, 404, origin);
+
+    const { data: linkedVideos, error: linkedVideosError } = await supabase
+      .from("videos")
+      .select("id,title,provider,playback_url,thumbnail_url,announcement_id")
+      .eq("announcement_id", announcementId);
+    if (linkedVideosError) return json({ error: "Impossible de vérifier les vidéos associées : " + linkedVideosError.message }, 500, origin);
+
+    // La vidéo associée est conservée : on retire uniquement le lien vers l’annonce.
+    // On ne modifie jamais is_published, playback_url, ni les métadonnées de sa couverture.
+    const { error: detachError } = await supabase
+      .from("videos")
+      .update({ announcement_id: null })
+      .eq("announcement_id", announcementId);
+    if (detachError) return json({ error: "Impossible de dissocier les vidéos. L’annonce et ses fichiers sont conservés.", details: detachError.message }, 500, origin);
+
+    const { data: stillLinked, error: verifyDetachError } = await supabase
+      .from("videos")
+      .select("id")
+      .eq("announcement_id", announcementId)
+      .limit(1);
+    if (verifyDetachError || stillLinked?.length) {
+      return json({ error: "La dissociation des vidéos n’a pas pu être confirmée. L’annonce est conservée.", details: verifyDetachError?.message || "Une vidéo référence encore cette annonce." }, 500, origin);
+    }
+
+    const notes: string[] = [];
+    const announcementVideoUrl = announcement.video_url as string | null;
+    const announcementVideoProvider = announcement.video_provider as string | null;
+    let videoAssetResult = "aucun fichier vidéo séparé à supprimer";
+
+    if (announcement.media_type === "video" && announcementVideoUrl) {
+      // Une URL déjà utilisée par une fiche vidéo ne doit jamais être supprimée ici.
+      const { data: videoReferences, error: videoReferencesError } = await supabase
+        .from("videos")
+        .select("id")
+        .eq("playback_url", announcementVideoUrl)
+        .limit(1);
+
+      if (videoReferencesError) {
+        videoAssetResult = "fichier vidéo conservé : impossible de vérifier s’il est utilisé par une fiche vidéo";
+      } else if (videoReferences?.length) {
+        videoAssetResult = "fichier vidéo conservé car il est encore référencé par une fiche de la bibliothèque";
+      } else if (announcementVideoProvider === "cloudinary") {
+        if (!cloudinaryApiKey || !cloudinaryApiSecret) {
+          videoAssetResult = "fichier Cloudinary non supprimé à distance (connexion de suppression non configurée)";
+        } else {
+          let publicId: string | null = null;
+          try { publicId = cloudinaryVideoPublicId(announcementVideoUrl); } catch { publicId = null; }
+          if (!publicId) {
+            videoAssetResult = "fichier Cloudinary non supprimé : identifiant impossible à déterminer avec certitude";
+          } else {
+            try {
+              videoAssetResult = "fichier Cloudinary : " + await deleteCloudinaryAsset(publicId, "video", cloudinaryApiKey, cloudinaryApiSecret);
+            } catch (error) {
+              videoAssetResult = "fichier Cloudinary conservé chez l’hébergeur après refus de suppression";
+              notes.push(error instanceof Error ? error.message : String(error));
+            }
+          }
+        }
+      } else if (announcementVideoProvider === "r2") {
+        const key = r2ObjectKeyFromUrl(announcementVideoUrl);
+        if (!key) {
+          videoAssetResult = "fichier R2 non supprimé : clé impossible à déterminer avec certitude";
+        } else {
+          try { videoAssetResult = "fichier Cloudflare R2 : " + await deleteR2Object(key, authorization, publishableKey); }
+          catch (error) {
+            videoAssetResult = "fichier R2 conservé chez l’hébergeur après refus de suppression";
+            notes.push(error instanceof Error ? error.message : String(error));
+          }
+        }
+      } else if (announcementVideoProvider === "mux") {
+        videoAssetResult = "fichier Mux conservé : les assets Mux sont gérés par les fiches vidéo afin de ne pas supprimer une vidéo de bibliothèque";
+      } else {
+        videoAssetResult = "fichier vidéo conservé chez " + (announcementVideoProvider || "l’hébergeur externe") + " (suppression distante non disponible dans Zeno Video)";
+      }
+    } else if (announcement.media_type === "video" && !announcementVideoUrl) {
+      videoAssetResult = "aucun fichier d’annonce séparé : la vidéo associée est conservée dans la bibliothèque";
+    }
+
+    const coverUrl = announcement.cover_url as string | null;
+    let coverResult = "aucune couverture";
+    if (coverUrl) {
+      const [
+        { data: otherVideos, error: otherVideosError },
+        { data: otherAnnouncements, error: otherAnnouncementsError },
+        { data: categories, error: categoriesError }
+      ] = await Promise.all([
+        supabase.from("videos").select("id").eq("thumbnail_url", coverUrl).limit(1),
+        supabase.from("video_announcements").select("id").eq("cover_url", coverUrl).neq("id", announcementId).limit(1),
+        supabase.from("video_categories").select("id").eq("cover_url", coverUrl).limit(1)
+      ]);
+
+      if (otherVideosError || otherAnnouncementsError || categoriesError) {
+        coverResult = "couverture conservée : impossible de confirmer qu’elle n’est plus utilisée";
+        notes.push(otherVideosError?.message || otherAnnouncementsError?.message || categoriesError?.message || "");
+      } else if (otherVideos?.length || otherAnnouncements?.length || categories?.length) {
+        coverResult = "couverture conservée car elle est encore utilisée par une vidéo, une annonce ou un dossier";
+      } else {
+        let coverProvider: string | null = null;
+        if (coverUrl.includes("ik.imagekit.io")) coverProvider = "imagekit";
+        else if (coverUrl.includes("res.cloudinary.com") && coverUrl.includes("/image/upload/")) coverProvider = "cloudinary";
+        else if (coverUrl.includes("zeno-video-media.zenof519.workers.dev/media/")) coverProvider = "r2";
+
+        if (coverProvider === "cloudinary") {
+          if (!cloudinaryApiKey || !cloudinaryApiSecret) {
+            coverResult = "couverture Cloudinary conservée chez l’hébergeur (connexion de suppression non configurée)";
+          } else {
+            let publicId: string | null = null;
+            try { publicId = cloudinaryImagePublicId(coverUrl); } catch { publicId = null; }
+            if (!publicId) {
+              coverResult = "couverture Cloudinary conservée : identifiant impossible à déterminer avec certitude";
+            } else {
+              try { coverResult = "couverture Cloudinary : " + await deleteCloudinaryAsset(publicId, "image", cloudinaryApiKey, cloudinaryApiSecret); }
+              catch (error) {
+                coverResult = "couverture Cloudinary conservée chez l’hébergeur après refus de suppression";
+                notes.push(error instanceof Error ? error.message : String(error));
+              }
+            }
+          }
+        } else if (coverProvider === "imagekit") {
+          if (!imageKitPrivateKey) {
+            coverResult = "couverture ImageKit conservée chez l’hébergeur (connexion de suppression non configurée)";
+          } else {
+            try {
+              const fileId = await resolveImageKitFileId(coverUrl, imageKitPrivateKey);
+              if (fileId) coverResult = "couverture ImageKit : " + await deleteImageKitFile(fileId, coverUrl, imageKitPrivateKey);
+              else coverResult = "couverture ImageKit déjà absente ou introuvable ; référence Supabase nettoyée";
+            } catch (error) {
+              coverResult = "couverture ImageKit conservée chez l’hébergeur après échec de suppression";
+              notes.push(error instanceof Error ? error.message : String(error));
+            }
+          }
+        } else if (coverProvider === "r2") {
+          const key = r2ObjectKeyFromUrl(coverUrl);
+          if (!key) {
+            coverResult = "couverture R2 conservée : clé impossible à déterminer avec certitude";
+          } else {
+            try { coverResult = "couverture Cloudflare R2 : " + await deleteR2Object(key, authorization, publishableKey); }
+            catch (error) {
+              coverResult = "couverture R2 conservée chez l’hébergeur après refus de suppression";
+              notes.push(error instanceof Error ? error.message : String(error));
+            }
+          }
+        } else {
+          coverResult = "couverture externe conservée chez son hébergeur (suppression distante non disponible)";
+        }
+      }
+    }
+
+    const { data: deletedAnnouncement, error: deleteAnnouncementError } = await supabase
+      .from("video_announcements")
+      .delete()
+      .eq("id", announcementId)
+      .select("id");
+    if (deleteAnnouncementError || !deletedAnnouncement?.length) {
+      return json({
+        error: "Les médias ont été traités, mais l’annonce n’a pas pu être supprimée de Supabase.",
+        details: deleteAnnouncementError?.message || "Aucune annonce supprimée.",
+        video: videoAssetResult,
+        cover: coverResult,
+        linkedVideosPreserved: linkedVideos?.length || 0
+      }, 500, origin);
+    }
+
+    const linkedCount = linkedVideos?.length || 0;
+    const message = "Annonce supprimée définitivement de Supabase. " +
+      (linkedCount ? linkedCount + " vidéo(s) dissociée(s) et conservée(s) sans modifier leur publication ni leur couverture. " : "") +
+      videoAssetResult + ". " + coverResult + ".";
+    return json({
+      success: true,
+      title: announcement.title,
+      video: videoAssetResult,
+      cover: coverResult,
+      linkedVideosPreserved: linkedCount,
+      details: notes.filter(Boolean),
+      message
     }, 200, origin);
   }
 
