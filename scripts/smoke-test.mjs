@@ -22,6 +22,7 @@ const videoCounterMigration = readFileSync('supabase/migrations/20261114201000_r
 const r2Worker = readFileSync('cloudflare/worker.js', 'utf8');
 const admin = read('admin.html');
 const watch = read('watch.html');
+const contact = read('contact/index.html');
 const announcementAdmin = read('announcement-admin.html');
 const announcementViewer = read('announcement.html');
 const browserScripts = ['videos.js', 'library-menu.js', 'library.js', 'admin.js', 'watch.js', 'announcement-admin.js', 'announcement-viewer.js', 'posthog.js'];
@@ -85,8 +86,11 @@ const checks = [
   ['Annonce publique : lecteur mis à jour dans le build', announcementViewer.includes('announcement-viewer.js?v=4')],
   ['PostHog : configuration publique présente dans le build', existsSync(join(root, 'posthog-config.js'))],
   ['PostHog : SDK chargé depuis le domaine CDN officiel', read('posthog.js').includes('replace(".i.posthog.com", "-assets.i.posthog.com")')],
-  ['PostHog : SDK chargé sur la page d’accueil', home.includes('posthog-config.js') && home.includes('posthog.js?v=2')],
-  ['PostHog : SDK chargé sur le lecteur vidéo', watch.includes('posthog-config.js') && watch.includes('posthog.js?v=2')],
+  ['PostHog : SDK chargé sur la page d’accueil', home.includes('posthog-config.js') && home.includes('posthog.js?v=3')],
+  ['PostHog : SDK chargé sur le lecteur vidéo', watch.includes('posthog-config.js') && watch.includes('posthog.js?v=3')],
+  ['PostHog : SDK chargé sur la page Contact', contact.includes('posthog-config.js') && contact.includes('posthog.js?v=3')],
+  ['PostHog : SDK chargé sur les annonces publiques', announcementViewer.includes('posthog-config.js') && announcementViewer.includes('posthog.js?v=3')],
+  ['PostHog : source UTM ou référent conservée pour les événements de la session', read('posthog.js').includes('register_for_session') && read('posthog.js').includes('traffic_source') && read('posthog.js').includes('sessionStorage')],
   ['PostHog : administration privée exclue du suivi', !admin.includes('posthog.js')],
   ['PostHog : événements vidéo personnalisés présents', read('watch.js').includes('video_launch_requested') && read('watch.js').includes('video_download_requested')],
   ['PostHog : clic de téléchargement capturé sans bloquer le lien natif', read('watch.js').includes('captureAnalytics("video_download_requested"') && read('watch.js').includes('transport: "sendBeacon"') && read('watch.js').includes('downloadButton.addEventListener("click", () => {') && !read('watch.js').includes('downloadButton.addEventListener("click", event => { event.preventDefault()') && !read('watch.js').includes('window.open(destination')],
