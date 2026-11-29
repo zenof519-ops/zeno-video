@@ -908,6 +908,34 @@ removeCoverButton.addEventListener("click", () => {
 });
 
 
+async function releaseVideoAnnouncementLink(announcementId, currentVideoId = null) {
+  const { data: announcement, error: announcementError } = await db
+    .from("video_announcements")
+    .select("id,title,media_type")
+    .eq("id", announcementId)
+    .maybeSingle();
+  if (announcementError) throw new Error("Impossible de vérifier l’annonce : " + announcementError.message);
+  if (announcement?.media_type !== "video") return;
+
+  const { data: linkedVideo, error: linkedError } = await db
+    .from("videos")
+    .select("id,title,is_published")
+    .eq("announcement_id", announcementId)
+    .maybeSingle();
+  if (linkedError) throw new Error("Impossible de vérifier la vidéo déjà associée : " + linkedError.message);
+  if (!linkedVideo || linkedVideo.id === currentVideoId) return;
+
+  if (linkedVideo.is_published && !confirm(
+    "L’annonce « " + announcement.title + " » est déjà associée à une vidéo publiée. La nouvelle vidéo va la remplacer et masquer l’ancienne. Continuer ?"
+  )) throw new Error("Remplacement annulé.");
+
+  const { error: detachError } = await db
+    .from("videos")
+    .update({ announcement_id: null, is_published: false })
+    .eq("id", linkedVideo.id);
+  if (detachError) throw new Error("Impossible de libérer l’annonce pour la nouvelle vidéo : " + detachError.message);
+}
+
 async function loadAdminAnnouncements() {
   const [{ data: announcements, error }, { data: linkedVideos, error: linkedError }] = await Promise.all([
     db.from("video_announcements").select("*").order("created_at", { ascending: false }),
@@ -921,7 +949,7 @@ async function loadAdminAnnouncements() {
   for (const item of announcementsCache) {
     const linked = (linkedVideos || []).find(video => video.announcement_id === item.id);
     const option = document.createElement("option"); option.value = item.id;
-    option.textContent = item.title + (item.media_type === "video" ? " — annonce vidéo" : " — annonce photo") + (linked ? " — déjà associée" : " — disponible"); option.disabled = Boolean(linked) && editingVideo?.announcement_id !== item.id; announcementSelect.append(option);
+    option.textContent = item.title + (item.media_type === "video" ? " — annonce vidéo" : " — annonce photo") + (linked ? (item.media_type === "video" ? " — remplacer l’association actuelle" : " — déjà associée") : " — disponible"); option.disabled = Boolean(linked) && item.media_type !== "video" && editingVideo?.announcement_id !== item.id; announcementSelect.append(option);
     const card = document.createElement("article"); card.className = "admin-video";
     const title = document.createElement("h3"); title.textContent = item.title;
     const status = document.createElement("p"); status.textContent = linked ? (linked.is_published ? "Vidéo publiée" : linked.provider === "mux" && linked.mux_status !== "ready" ? "Vidéo en préparation" : "Vidéo associée — en attente de publication") : "À venir";
@@ -2990,6 +3018,10 @@ videoForm.addEventListener("submit", async (event) => {
       coverAlreadyUploaded = true;
     }
 
+    if (selectedAnnouncementId && selectedAnnouncement?.media_type === "video") {
+      await releaseVideoAnnouncementLink(selectedAnnouncementId, editingId);
+    }
+
     if (provider === "cloudinary") {
       if (selectedFile) {
         let fileToUpload = selectedFile;
@@ -3294,6 +3326,31 @@ async function togglePublication(video) {
   if (error) {
     showMessage(videoMessage, "Erreur : " + error.message);
     return;
+  }
+  if (!video.is_published && video.announcement_id) {
+    const { data: linkedAnnouncement, error: announcementError } = await db
+      .from("video_announcements")
+      .select("id,media_type")
+      .eq("id", video.announcement_id)
+      .maybeSingle();
+    if (announcementError) {
+      showMessage(videoMessage, "Vidéo publiée, mais impossible de vérifier l’annonce associée : " + announcementError.message);
+      await loadAdminVideos();
+      await loadAdminAnnouncements();
+      return;
+    }
+    if (linkedAnnouncement?.media_type === "video") {
+      const { error: clearPreviewError } = await db
+        .from("video_announcements")
+        .update({ video_url: null, updated_at: new Date().toISOString() })
+        .eq("id", linkedAnnouncement.id);
+      if (clearPreviewError) {
+        showMessage(videoMessage, "Vidéo publiée, mais l’aperçu de l’annonce n’a pas pu être remplacé : " + clearPreviewError.message);
+        await loadAdminVideos();
+        await loadAdminAnnouncements();
+        return;
+      }
+    }
   }
   await loadAdminVideos();
   await loadAdminAnnouncements();
