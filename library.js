@@ -80,14 +80,21 @@ async function loadVideos() {
       return null;
     }
 
-    function makeCard(title, description, imageUrl, url, label, video = null) {
+    function makeCard(title, description, imageUrl, url, label, video = null, cardType = "normal") {
       const card = document.createElement("article"); card.className = "card";
-      const thumb = document.createElement("a"); thumb.className = "thumb"; thumb.href = url; thumb.textContent = label === "À VENIR" ? "◷" : "▶";
+      const thumb = document.createElement("a"); thumb.className = "thumb"; thumb.href = url;
+      if (cardType === "video-announcement") {
+        thumb.classList.add("announcement-video-thumb");
+        const clock = document.createElement("span"); clock.className = "announcement-clock"; clock.setAttribute("aria-hidden", "true");
+        const hourHand = document.createElement("span"); hourHand.className = "announcement-clock-hand announcement-clock-hour";
+        const minuteHand = document.createElement("span"); minuteHand.className = "announcement-clock-hand announcement-clock-minute";
+        clock.append(hourHand, minuteHand); thumb.append(clock);
+      } else { thumb.textContent = label === "À VENIR" ? "◷" : "▶"; }
       if (imageUrl) { thumb.style.backgroundImage = `url("${imageUrl}")`; thumb.style.backgroundSize = "cover"; thumb.style.backgroundPosition = "center"; }
       const badge = document.createElement("p"); badge.className = "eyebrow"; badge.textContent = label;
       const h = document.createElement("h3"); h.textContent = title;
       const p = document.createElement("p"); p.textContent = description || "";
-      const action = document.createElement("a"); action.className = "btn"; action.href = url; action.textContent = label === "À VENIR" ? "Voir l'annonce" : "Regarder";
+      const action = document.createElement("a"); action.className = "btn"; action.href = url; action.textContent = cardType === "video-announcement" ? "Regarder" : (label === "À VENIR" ? "Voir l'annonce" : "Regarder");
       const copy = document.createElement("button"); copy.className = "btn alt"; copy.textContent = "Copier le lien";
       copy.onclick = async () => {
         const link = new URL(url, location.href).href;
@@ -145,8 +152,9 @@ async function loadVideos() {
           : linked
             ? "watch.html?v=10&a=" + encodeURIComponent(announcement.id)
             : "announcement.html?id=" + encodeURIComponent(announcement.id);
-        const label = announcement.media_type === "video" ? "APERÇU VIDÉO" : (linked ? "DISPONIBLE" : "À VENIR");
-        makeCard(announcement.title, announcement.description, announcement.cover_url, url, label, linked || null);
+        const isVideoAnnouncement = announcement.media_type === "video";
+        const label = isVideoAnnouncement ? "À VENIR" : (linked ? "DISPONIBLE" : "À VENIR");
+        makeCard(announcement.title, announcement.description, announcement.cover_url, url, label, linked || null, isVideoAnnouncement ? "video-announcement" : "normal");
       }
       for (const video of uncategorizedVideos) {
         const url = video.announcement_id ? "watch.html?v=10&a=" + encodeURIComponent(video.announcement_id) : "watch.html?v=10&id=" + encodeURIComponent(video.id);
