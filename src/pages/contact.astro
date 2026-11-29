@@ -20,6 +20,8 @@ const pageDescription = 'Retrouve les moyens officiels de contacter Zeno Video e
     <meta property="og:url" content={canonicalUrl} />
     <title>{pageTitle}</title>
     <link rel="stylesheet" href={`${base}style.css?v=19`} />
+    <script is:inline src={`${base}posthog-config.js`} defer></script>
+    <script is:inline src={`${base}posthog.js?v=3`} defer></script>
   </head>
   <body>
     <header class="site-header">
