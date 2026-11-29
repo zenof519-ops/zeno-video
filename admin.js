@@ -936,6 +936,40 @@ async function releaseVideoAnnouncementLink(announcementId, currentVideoId = nul
   if (detachError) throw new Error("Impossible de libérer l’annonce pour la nouvelle vidéo : " + detachError.message);
 }
 
+async function permanentlyDeleteAnnouncement(item) {
+  if (!confirm(
+    "SUPPRESSION DÉFINITIVE\n\nSupprimer l’annonce « " + item.title +
+    " » de Supabase et supprimer ses fichiers chez l’hébergeur lorsque cela est possible ?\n\nToute vidéo associée restera dans la bibliothèque avec son état de publication et sa couverture. Une couverture encore utilisée ailleurs ne sera pas supprimée. Cette action est irréversible."
+  )) return false;
+
+  announcementMessage.textContent = "Suppression de l’annonce et nettoyage de ses médias en cours…";
+  try {
+    const { data, error } = await db.functions.invoke("delete-video-permanently", {
+      body: { announcementId: item.id }
+    });
+    if (error) {
+      let details = error.message || "La fonction de suppression a échoué.";
+      try {
+        if (error.context && typeof error.context.json === "function") {
+          const payload = await error.context.json();
+          details = payload.error || payload.message || details;
+        }
+      } catch {}
+      throw new Error(details);
+    }
+    if (!data?.success) throw new Error(data?.error || "La suppression de l’annonce n’a pas été confirmée.");
+    announcementMessage.textContent = data.message || "Annonce supprimée et vidéos associées conservées.";
+    if (Array.isArray(data.details) && data.details.length) {
+      announcementMessage.textContent += " Détails : " + data.details.join(" · ");
+    }
+    await loadAdminAnnouncements();
+    return true;
+  } catch (error) {
+    announcementMessage.textContent = "Erreur : " + (error.message || String(error));
+    return false;
+  }
+}
+
 async function loadAdminAnnouncements() {
   const [{ data: announcements, error }, { data: linkedVideos, error: linkedError }] = await Promise.all([
     db.from("video_announcements").select("*").order("created_at", { ascending: false }),
@@ -971,9 +1005,13 @@ async function loadAdminAnnouncements() {
     });
     const visibility = document.createElement("button"); visibility.className = "alt"; visibility.textContent = item.is_visible ? "Masquer" : "Afficher";
     visibility.addEventListener("click", async () => { const { error: e } = await db.from("video_announcements").update({ is_visible: !item.is_visible }).eq("id", item.id); if (e) announcementMessage.textContent = e.message; await loadAdminAnnouncements(); });
-    const remove = document.createElement("button"); remove.className = "danger"; remove.textContent = "Supprimer"; remove.disabled = Boolean(linked);
-    remove.title = linked ? "Dissocie d'abord la vidéo." : "";
-    remove.addEventListener("click", async () => { if (!confirm("Supprimer l'annonce « " + item.title + " » ?")) return; const { error: e } = await db.from("video_announcements").delete().eq("id", item.id); if (e) announcementMessage.textContent = e.message; await loadAdminAnnouncements(); });
+    const remove = document.createElement("button"); remove.className = "danger"; remove.textContent = "Supprimer";
+    remove.title = "Supprime l’annonce et ses médias non partagés ; les vidéos associées et leurs couvertures sont conservées.";
+    remove.addEventListener("click", async () => {
+      remove.disabled = true;
+      await permanentlyDeleteAnnouncement(item);
+      remove.disabled = false;
+    });
     actions.append(edit, visibility, remove); card.append(title, status, date, actions); announcementList.append(card);
   }
   if (!announcementsCache.length) announcementList.textContent = "Aucune annonce pour le moment.";

@@ -704,9 +704,24 @@ async function loadAnnouncements(){
     });
     const visibility=document.createElement("button");visibility.className="alt";visibility.textContent=item.is_visible?"Masquer":"Afficher";
     visibility.addEventListener("click",async()=>{const {error:e}=await db.from("video_announcements").update({is_visible:!item.is_visible}).eq("id",item.id);if(e)show(message,e.message);await loadAnnouncements();});
-    const remove=document.createElement("button");remove.className="danger";remove.textContent="Supprimer";remove.disabled=linkedIds.has(item.id);
-    remove.title=remove.disabled?"Une fiche vidéo est associée à cette annonce. Retire-la d’abord depuis le tableau de bord vidéo.":"";
-    remove.addEventListener("click",async()=>{if(linkedIds.has(item.id))return;if(!confirm("Supprimer l’annonce « "+item.title+" » ?"))return;const {error:e}=await db.from("video_announcements").delete().eq("id",item.id);if(e)show(message,e.message);await loadAnnouncements();});
+    const remove=document.createElement("button");remove.className="danger";remove.textContent="Supprimer";
+    remove.title="Supprime l’annonce et ses médias non partagés ; les vidéos associées et leurs couvertures sont conservées.";
+    remove.addEventListener("click",async()=>{
+      if(!confirm("SUPPRESSION DÉFINITIVE\\n\\nSupprimer l’annonce « "+item.title+" » de Supabase et nettoyer ses fichiers chez l’hébergeur lorsque c’est possible ?\\n\\nToute vidéo associée restera dans la bibliothèque avec sa publication et sa couverture. Une couverture encore utilisée ailleurs sera conservée. Cette action est irréversible."))return;
+      remove.disabled=true;show(message,"Suppression de l’annonce et nettoyage de ses médias en cours…");
+      try{
+        const {data,error}=await db.functions.invoke("delete-video-permanently",{body:{announcementId:item.id}});
+        if(error){
+          let details=error.message||"La fonction de suppression a échoué.";
+          try{if(error.context&&typeof error.context.json==="function"){const payload=await error.context.json();details=payload.error||payload.message||details;}}catch{}
+          throw new Error(details);
+        }
+        if(!data?.success)throw new Error(data?.error||"La suppression de l’annonce n’a pas été confirmée.");
+        show(message,data.message||"Annonce supprimée et vidéos associées conservées.");
+        if(Array.isArray(data.details)&&data.details.length)show(message,(data.message||"Annonce supprimée.")+" Détails : "+data.details.join(" · "));
+        await loadAnnouncements();
+      }catch(error){show(message,"Erreur : "+(error.message||String(error)));remove.disabled=false;}
+    });
     actions.append(edit,visibility,remove);card.append(title,detail,date,actions);list.append(card);
   }
 }
