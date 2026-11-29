@@ -23,7 +23,7 @@ async function loadVideos() {
     const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
     const [videoResponse, announcementResponse, categoryResponse] = await Promise.all([
       fetch(`${SUPABASE_URL}/rest/v1/videos?select=id,title,description,playback_url,download_url,thumbnail_url,cloudinary_public_id,provider,announcement_id,category_id&is_published=eq.true&order=sort_order.asc,created_at.desc`, { headers }),
-      fetch(`${SUPABASE_URL}/rest/v1/video_announcements?select=id,title,description,cover_url,scheduled_for,media_type&is_visible=eq.true&order=created_at.desc`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/video_announcements?select=id,title,description,cover_url,scheduled_for,media_type,video_url&is_visible=eq.true&order=created_at.desc`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/video_categories?select=id,name,sort_order,cover_url,is_published,is_hidden&order=sort_order.asc,name.asc`, { headers })
     ]);
     if (!videoResponse.ok) throw new Error("Supabase (" + videoResponse.status + ") : " + await videoResponse.text());
@@ -147,14 +147,13 @@ async function loadVideos() {
       const byAnnouncement = new Map(linkedVideos.map(video => [video.announcement_id, video]));
       for (const announcement of announcements) {
         const linked = byAnnouncement.get(announcement.id);
-        const url = announcement.media_type === "video"
-          ? "announcement.html?id=" + encodeURIComponent(announcement.id)
-          : linked
-            ? "watch.html?v=10&a=" + encodeURIComponent(announcement.id)
-            : "announcement.html?id=" + encodeURIComponent(announcement.id);
         const isVideoAnnouncement = announcement.media_type === "video";
-        const label = isVideoAnnouncement ? "À VENIR" : (linked ? "DISPONIBLE" : "À VENIR");
-        makeCard(announcement.title, announcement.description, announcement.cover_url, url, label, linked || null, isVideoAnnouncement ? "video-announcement" : "normal");
+        const isReplaced = Boolean(linked) && (!isVideoAnnouncement || !announcement.video_url);
+        const url = isReplaced
+          ? "watch.html?v=10&a=" + encodeURIComponent(announcement.id)
+          : "announcement.html?id=" + encodeURIComponent(announcement.id);
+        const label = isReplaced ? "DISPONIBLE" : "À VENIR";
+        makeCard(announcement.title, announcement.description, announcement.cover_url, url, label, isReplaced ? linked : null, isVideoAnnouncement && !isReplaced ? "video-announcement" : "normal");
       }
       for (const video of uncategorizedVideos) {
         const url = video.announcement_id ? "watch.html?v=10&a=" + encodeURIComponent(video.announcement_id) : "watch.html?v=10&id=" + encodeURIComponent(video.id);

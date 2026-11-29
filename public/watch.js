@@ -315,7 +315,7 @@ async function loadVideo() {
     if (!id) throw new Error("Vidéo introuvable");
 
     const response = await fetch(
-      `${SUPABASE_URL}/rest/v1/videos?select=id,title,description,thumbnail_url,playback_url,download_url,cloudinary_public_id,format,provider,mux_playback_id,created_at,category_id&id=eq.${encodeURIComponent(id)}&is_published=eq.true`,
+      `${SUPABASE_URL}/rest/v1/videos?select=id,title,description,thumbnail_url,thumbnail_provider,playback_url,download_url,cloudinary_public_id,format,provider,mux_playback_id,created_at,category_id&id=eq.${encodeURIComponent(id)}&is_published=eq.true`,
       {
         headers: {
           apikey: SUPABASE_KEY,
@@ -339,7 +339,8 @@ async function loadVideo() {
     if (linkedAnnouncement) {
       video.title = linkedAnnouncement.title;
       video.description = linkedAnnouncement.description || "";
-      video.thumbnail_url = linkedAnnouncement.cover_url || video.thumbnail_url;
+      const hasCustomThumbnail = Boolean(video.thumbnail_url) && Boolean(video.thumbnail_provider) && video.thumbnail_provider !== "cloudinary_video";
+      video.thumbnail_url = hasCustomThumbnail ? video.thumbnail_url : (linkedAnnouncement.cover_url || video.thumbnail_url);
     }
 
     document.title = video.title + " — Zeno Video";
