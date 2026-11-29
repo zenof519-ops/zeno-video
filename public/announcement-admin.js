@@ -1,7 +1,7 @@
 const SUPABASE_URL = "https://pvzucwayxudnnmskkodk.supabase.co";
 const SUPABASE_KEY = "sb_publishable_v8D1gyzp2peCtsYj7Zxh8w_PdSAiajV";
 const R2_WORKER_URL = "https://zeno-video-media.zenof519.workers.dev";
-const R2_MAX_UPLOAD_BYTES = 95 * 1024 * 1024;
+const R2_MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
 const ADMIN_ID = "6683090f-57d1-4d9b-b358-6107e909c40f";
 const CLOUD_NAME = "wnonuvx4";
 const BUNNY_LIBRARY_ID = "811150";
@@ -711,33 +711,278 @@ async function loadAnnouncements(){
   }
 }
 
-async function uploadToR2(file){
-  const {data:sessionData,error:sessionError}=await db.auth.getSession();
-  const session=sessionData?.session;
-  if(sessionError||!session?.access_token)throw new Error("Ta session administrateur a expiré. Reconnecte-toi avant l’envoi vers R2.");
-  const url=new URL("/upload",R2_WORKER_URL);url.searchParams.set("filename",file.name);
-  return await new Promise((resolve,reject)=>{
-    const xhr=new XMLHttpRequest();xhr.open("PUT",url.toString());xhr.timeout=900000;
-    xhr.setRequestHeader("Authorization","Bearer "+session.access_token);
-    xhr.setRequestHeader("apikey",SUPABASE_KEY);
-    xhr.setRequestHeader("Content-Type",file.type||"application/octet-stream");
-    xhr.upload.addEventListener("progress",event=>{
-      const percent=event.lengthComputable?Math.round(event.loaded/event.total*100):null;
-      show(message,percent===null?"Envoi vers Cloudflare R2…":"Envoi vers Cloudflare R2 : "+percent+"%");
-      if(r2StatusElement&&percent!==null)r2StatusElement.textContent="Transfert en cours : "+percent+"%";
-    });
-    xhr.addEventListener("load",()=>{
-      let data={};try{data=JSON.parse(xhr.responseText||"{}");}catch{}
-      if(xhr.status<200||xhr.status>=300){reject(new Error(data.error||"Cloudflare R2 a refusé l’envoi (HTTP "+xhr.status+")."));return;}
-      if(!data.url||!data.key){reject(new Error("Cloudflare R2 n’a pas renvoyé l’URL publique attendue."));return;}
-      resolve(data);
-    });
-    xhr.addEventListener("error",()=>reject(new Error("Connexion interrompue pendant l’envoi vers Cloudflare R2.")));
-    xhr.addEventListener("timeout",()=>reject(new Error("L’envoi vers Cloudflare R2 a dépassé le délai autorisé.")));
-    xhr.send(file);
-  });
+function getR2ContentType(file) {
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  if (extension === "mkv") return "video/x-matroska";
+  return file.type || "application/octet-stream";
 }
 
+async function uploadAnnouncementToR2(file) {
+  const { data: sessionData, error: sessionError } = await db.auth.getSession();
+  const session = sessionData?.session;
+  if (sessionError || !session?.access_token) throw new Error("Ta session administrateur a expiré. Reconnecte-toi avant l'envoi vers R2.");
+
+  const authHeaders = { Authorization: "Bearer " + session.access_token, apikey: SUPABASE_KEY };
+  const requestJson = async (path, method, body) => {
+    const response = await fetch(new URL(path, R2_WORKER_URL), {
+      method, headers: { ...authHeaders, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Cloudflare R2 a refusé la demande (HTTP " + response.status + ").");
+    return data;
+  };
+  const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+
+  // IndexedDB conserve l'identifiant multipart et les ETags, jamais le contenu du fichier.
+  // Après fermeture/rechargement, il suffit de sélectionner à nouveau exactement le même fichier.
+  const fileId = ["announcement", file.name, file.size, file.lastModified].join("|");
+  const openResumeDb = () => new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error("Ce navigateur ne permet pas la sauvegarde de reprise R2. Utilise un navigateur Android récent."));
+    const request = window.indexedDB.open("zeno-video-r2-resume", 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains("uploads")) request.result.createObjectStore("uploads", { keyPath: "fileId" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Impossible d'ouvrir la sauvegarde locale de reprise R2."));
+    request.onblocked = () => reject(new Error("La sauvegarde locale R2 est bloquée par un autre onglet. Ferme les autres onglets Zeno Video et réessaie."));
+  });
+  const runResumeStore = async (mode, action) => {
+    const database = await openResumeDb();
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction("uploads", mode);
+      const request = action(transaction.objectStore("uploads"));
+      let result;
+      request.onsuccess = () => { result = request.result; };
+      request.onerror = () => reject(request.error || new Error("Erreur de sauvegarde de la reprise R2."));
+      transaction.oncomplete = () => { database.close(); resolve(result); };
+      transaction.onerror = () => { database.close(); reject(transaction.error || new Error("Erreur de sauvegarde de la reprise R2.")); };
+      transaction.onabort = () => { database.close(); reject(transaction.error || new Error("Sauvegarde de la reprise R2 annulée.")); };
+    });
+  };
+  const readResume = () => runResumeStore("readonly", store => store.get(fileId));
+  const readAllResumes = () => runResumeStore("readonly", store => store.getAll());
+  const saveResume = value => runResumeStore("readwrite", store => store.put({ ...value, updatedAt: Date.now() }));
+  const deleteResume = resumeId => runResumeStore("readwrite", store => store.delete(resumeId));
+  const clearResume = () => deleteResume(fileId);
+
+  let state;
+  let isResuming = false;
+  try {
+    state = await readResume();
+    if (state) {
+      if (!state.key || !state.uploadId || state.fileId !== fileId) {
+        throw new Error("Une ancienne session R2 existe pour ce fichier, mais ses informations sont incomplètes. Elle a été conservée ; aucun nouvel envoi n'a été lancé.");
+      }
+      isResuming = true;
+    } else {
+      const savedUploads = await readAllResumes();
+      const pendingUploads = savedUploads.filter(item =>
+        item && item.scope === "announcement" && item.fileId && item.key && item.uploadId && Array.isArray(item.parts)
+      );
+      const matchingUploads = pendingUploads.filter(item =>
+        item.filename === file.name && Number(item.size) === file.size
+      );
+
+      if (matchingUploads.length > 1) {
+        const choices = matchingUploads
+          .sort((a, b) => Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0))
+          .map((item, index) => (index + 1) + ". " + item.filename + " · " +
+            new Date(Number(item.updatedAt || item.createdAt || 0)).toLocaleString("fr-FR") +
+            " · " + (item.parts?.length || 0) + " partie(s)")
+          .join("\n");
+        throw new Error("Plusieurs anciennes sessions correspondent au nom et à la taille de ce fichier. Aucune n'a été modifiée et aucun nouvel envoi n'a été lancé. Détails :\n" + choices);
+      }
+
+      if (matchingUploads.length === 1) {
+        const previous = matchingUploads[0];
+        const sameModified = Number(previous.lastModified) === Number(file.lastModified);
+        const prompt = sameModified
+          ? "Une session R2 inachevée correspondant à ce fichier a été retrouvée (" + (previous.parts?.length || 0) +
+            " partie(s) conservée(s)). Veux-tu reprendre cette session ?"
+          : "Une session R2 inachevée a été retrouvée pour « " + previous.filename + " » (" +
+            Number(previous.size).toLocaleString("fr-FR") + " octets, " + (previous.parts?.length || 0) +
+            " partie(s) conservée(s)), mais sa date de modification diffère de celle du fichier sélectionné.\n\nConfirme uniquement si tu as sélectionné exactement la même vidéo, sans modification. Reprendre cette session ?";
+        if (!window.confirm(prompt)) {
+          throw new Error("Ancienne session R2 conservée. Aucun nouvel envoi n'a été lancé.");
+        }
+        state = { ...previous, fileId, lastModified: file.lastModified };
+        await saveResume(state);
+        if (previous.fileId !== fileId) await deleteResume(previous.fileId);
+        isResuming = true;
+      } else if (pendingUploads.length) {
+        const summary = pendingUploads.slice(0, 5).map(item =>
+          "• " + item.filename + " · " + Number(item.size).toLocaleString("fr-FR") +
+          " octets · " + (item.parts?.length || 0) + " partie(s)"
+        ).join("\n");
+        const more = pendingUploads.length > 5 ? "\n… et " + (pendingUploads.length - 5) + " autre(s)." : "";
+        if (!window.confirm("D'autres sessions R2 inachevées sont sauvegardées sur cet appareil :\n" +
+          summary + more + "\n\nElles seront conservées. Veux-tu démarrer un nouvel envoi pour le fichier sélectionné ?")) {
+          throw new Error("Nouvel envoi annulé. Les anciennes sessions R2 sont conservées.");
+        }
+      }
+    }
+  } catch (error) {
+    if (error instanceof Error && /Aucune n'a été modifiée|Ancienne session|Nouvel envoi annulé|Une ancienne session/.test(error.message)) throw error;
+    throw new Error("Impossible de sécuriser la reprise de cet envoi : " + (error.message || String(error)));
+  }
+
+  if (isResuming) {
+    // Récupère aussi le cas où R2 avait terminé mais où la réponse finale s'était perdue.
+    const mediaPath = "/media/" + state.key.split("/").map(encodeURIComponent).join("/");
+    try {
+      const head = await fetch(new URL(mediaPath, R2_WORKER_URL), { method: "HEAD" });
+      if (head.ok) {
+        const result = { key: state.key, url: new URL(mediaPath, R2_WORKER_URL).toString(),
+          size: Number(head.headers.get("Content-Length")) || file.size,
+          contentType: head.headers.get("Content-Type") || file.type || "application/octet-stream",
+          etag: head.headers.get("ETag") || null };
+        await clearResume().catch(error => console.warn("Zeno Video R2: nettoyage local impossible.", error));
+        return result;
+      }
+    } catch (error) { console.warn("Zeno Video R2: vérification de reprise différée.", error); }
+  }
+
+  if (!isResuming) {
+    const created = await requestJson("/multipart/create", "POST", {
+      filename: file.name, size: file.size, contentType: getR2ContentType(file)
+    });
+    if (!created.key || !created.uploadId || !Number.isSafeInteger(created.partSize) || created.partSize < 5 * 1024 * 1024) {
+      throw new Error("Cloudflare R2 n'a pas renvoyé les paramètres multipart attendus.");
+    }
+    const count = Math.ceil(file.size / created.partSize);
+    if (count < 1 || count > 10000 || created.partCount !== count) throw new Error("Le nombre de parties du téléversement R2 est invalide.");
+    state = { scope: "announcement", fileId, filename: file.name, size: file.size, lastModified: file.lastModified,
+      key: created.key, uploadId: created.uploadId, partSize: created.partSize, partCount: count,
+      parts: [], createdAt: Date.now(), updatedAt: Date.now() };
+    try { await saveResume(state); }
+    catch (error) { throw new Error("L'envoi n'a pas commencé : impossible d'enregistrer son identifiant de reprise sur cet appareil. " + (error.message || String(error))); }
+  }
+
+  if (state.filename !== file.name || state.size !== file.size || state.lastModified !== file.lastModified) {
+    throw new Error("Le fichier sélectionné ne correspond pas à l'envoi interrompu. Sélectionne exactement le même fichier pour reprendre.");
+  }
+  const partCount = Math.ceil(file.size / state.partSize);
+  if (!state.key || !state.uploadId || !Number.isSafeInteger(state.partSize) || state.partSize < 5 * 1024 * 1024 ||
+      state.partCount !== partCount || !Array.isArray(state.parts)) {
+    throw new Error("Les informations de reprise R2 sont incomplètes. L'envoi conservé n'a pas été supprimé.");
+  }
+
+  const uploadedParts = new Array(partCount);
+  for (const part of state.parts) {
+    const number = Number(part?.partNumber);
+    if (Number.isInteger(number) && number >= 1 && number <= partCount && part.etag) {
+      uploadedParts[number - 1] = { partNumber: number, etag: String(part.etag) };
+    }
+  }
+  let completedBytes = 0;
+  for (let index = 0; index < partCount; index++) {
+    if (uploadedParts[index]) completedBytes += Math.min(state.partSize, file.size - index * state.partSize);
+  }
+  const progressByPart = new Map();
+  const reportProgress = () => {
+    let activeBytes = 0;
+    for (const value of progressByPart.values()) activeBytes += value;
+    const sent = Math.min(file.size, completedBytes + activeBytes);
+    const percent = Math.min(100, Math.round(sent / file.size * 100));
+    const message = (isResuming ? "Reprise Cloudflare R2 : " : "Envoi vers Cloudflare R2 : ") + percent +
+      "% (" + sent.toLocaleString("fr-FR") + " / " + file.size.toLocaleString("fr-FR") + " octets)";
+    showMessage(message, message);
+    if (r2StatusElement) r2StatusElement.textContent = message;
+  };
+
+  if (isResuming) {
+    const savedCount = uploadedParts.filter(Boolean).length;
+    const message = "Reprise R2 : " + savedCount + " partie(s) déjà envoyée(s) conservée(s).";
+    showMessage(message, message);
+    if (r2StatusElement) r2StatusElement.textContent = message;
+  }
+
+  const uploadPart = async index => {
+    const partNumber = index + 1, startByte = index * state.partSize;
+    const endByte = Math.min(file.size, startByte + state.partSize), chunk = file.slice(startByte, endByte);
+    const partUrl = new URL("/multipart/part", R2_WORKER_URL);
+    partUrl.searchParams.set("key", state.key);
+    partUrl.searchParams.set("uploadId", state.uploadId);
+    partUrl.searchParams.set("partNumber", String(partNumber));
+    const send = () => new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", partUrl.toString());
+      xhr.timeout = 10 * 60 * 1000;
+      xhr.setRequestHeader("Authorization", authHeaders.Authorization);
+      xhr.setRequestHeader("apikey", authHeaders.apikey);
+      xhr.setRequestHeader("Content-Type", "application/octet-stream");
+      xhr.upload.addEventListener("progress", event => {
+        if (event.lengthComputable) { progressByPart.set(partNumber, Math.min(chunk.size, event.loaded)); reportProgress(); }
+      });
+      xhr.addEventListener("load", () => {
+        let data = {};
+        try { data = JSON.parse(xhr.responseText || "{}"); } catch {}
+        if (xhr.status < 200 || xhr.status >= 300 || !data.etag || Number(data.partNumber) !== partNumber) {
+          reject(new Error(data.error || "Échec de la partie " + partNumber + " (HTTP " + xhr.status + ")."));
+          return;
+        }
+        resolve(data);
+      });
+      xhr.addEventListener("error", () => reject(new Error("Connexion interrompue pendant l'envoi de la partie " + partNumber + " (HTTP " + (xhr.status || "aucune réponse") + "). Vérifie la connexion puis réessaie.")));
+      xhr.addEventListener("timeout", () => reject(new Error("Délai dépassé pendant l'envoi de la partie " + partNumber + ".")));
+      xhr.addEventListener("abort", () => reject(new Error("Envoi de la partie " + partNumber + " interrompu par le navigateur.")));
+      xhr.send(chunk);
+    });
+
+    let lastError;
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      progressByPart.set(partNumber, 0);
+      try {
+        const uploaded = await send();
+        uploadedParts[index] = { partNumber, etag: uploaded.etag };
+        state.parts = uploadedParts.filter(Boolean);
+        // ETag écrit immédiatement : seule la partie en cours peut devoir être renvoyée.
+        await saveResume(state);
+        completedBytes += chunk.size;
+        progressByPart.delete(partNumber);
+        reportProgress();
+        return;
+      } catch (error) {
+        lastError = error;
+        progressByPart.delete(partNumber);
+        reportProgress();
+        if (attempt < 5) {
+          const delay = Math.min(12000, 1500 * Math.pow(2, attempt - 1)) + Math.floor(Math.random() * 250);
+          showMessage(message, "Partie " + partNumber + " : nouvelle tentative " + (attempt + 1) +
+            "/5 dans " + (delay / 1000).toFixed(1) + " s…");
+          await sleep(delay);
+        }
+      }
+    }
+    throw new Error("La partie " + partNumber + " a échoué après 5 tentatives. " + (lastError?.message || "Erreur réseau."));
+  };
+
+  try {
+    // Un seul bloc à la fois. Les blocs dont l'ETag est déjà sauvegardé sont ignorés.
+    for (let index = 0; index < partCount; index++) {
+      if (uploadedParts[index]) continue;
+      await uploadPart(index);
+    }
+    showMessage(message, "Toutes les parties sont conservées. Finalisation de la vidéo dans R2…");
+    if (r2StatusElement) r2StatusElement.textContent = "Finalisation du fichier…";
+    const completePath = "/multipart/complete?key=" + encodeURIComponent(state.key) +
+      "&uploadId=" + encodeURIComponent(state.uploadId);
+    const result = await requestJson(completePath, "POST", { parts: uploadedParts });
+    if (!result.url || !result.key) throw new Error("Cloudflare R2 n'a pas renvoyé l'URL publique attendue.");
+    await clearResume().catch(error => console.warn("Zeno Video R2 : nettoyage local impossible.", error));
+    return result;
+  } catch (error) {
+    const percent = Math.round(completedBytes / file.size * 100);
+    const message = "Envoi interrompu à " + percent + "%. Les " + uploadedParts.filter(Boolean).length +
+      " partie(s) déjà envoyées sont conservées sur cet appareil. Reconnecte-toi, sélectionne exactement le même fichier, " +
+      "puis relance l'envoi pour reprendre. Détail : " + (error?.message || String(error));
+    showMessage(message, message);
+    if (r2StatusElement) r2StatusElement.textContent = message;
+    // Ne jamais annuler le multipart après une erreur réseau : l'envoi doit rester reprenable.
+    throw new Error(message);
+  }
+}
 async function saveMuxAnnouncement({title,description,dateValue,coverUrl,coverUpload,coverProvider,file}){
   if(!file)throw new Error("Choisis le fichier vidéo à envoyer sur Mux.");
   if(file.size>1024*1024*1024)throw new Error("La taille maximale autorisée pour un envoi Mux est de 1 Go.");
@@ -786,10 +1031,10 @@ form.addEventListener("submit",async event=>{
   const cloudFile=cloudinaryFile.files[0],deepFile=deepStorageFile.files[0],muxSelectedFile=muxFile.files[0];
   const r2SelectedFile=r2File.files[0];
   const selectedVideoFile=provider==="cloudinary"?cloudFile:provider==="deepstorage"?deepFile:provider==="mux"?muxSelectedFile:provider==="r2"?r2SelectedFile:null;
-  if(type==="video"&&selectedVideoFile&&!["video/mp4","video/quicktime","video/webm"].includes(selectedVideoFile.type)){show(message,"Format vidéo non accepté. Choisis un fichier MP4, MOV ou WebM.");return;}
+  if(type==="video"&&selectedVideoFile){const isR2Mkv=provider==="r2"&&/\.mkv$/i.test(selectedVideoFile.name);if(!isR2Mkv&&!["video/mp4","video/quicktime","video/webm"].includes(selectedVideoFile.type)){show(message,provider==="r2"?"Format R2 non accepté. Choisis un fichier MP4, MOV, WebM ou MKV.":"Format vidéo non accepté. Choisis un fichier MP4, MOV ou WebM.");return;}}
   if(type==="video"&&provider==="r2"&&!editingId&&!r2SelectedFile){show(message,"Choisis le fichier vidéo à envoyer sur Cloudflare R2.");return;}
   if(type==="video"&&provider==="r2"&&editingId&&editingItem?.video_provider!=="r2"&&!r2SelectedFile){show(message,"Pour changer l’hébergement d’une annonce existante vers R2, sélectionne son nouveau fichier.");return;}
-  if(type==="video"&&provider==="r2"&&r2SelectedFile&&r2SelectedFile.size>R2_MAX_UPLOAD_BYTES){show(message,"La limite actuelle de Cloudflare R2 est de 95 Mio par fichier.");return;}
+  if(type==="video"&&provider==="r2"&&r2SelectedFile&&r2SelectedFile.size>R2_MAX_UPLOAD_BYTES){show(message,"La limite actuelle de Cloudflare R2 est de 500 Mio par fichier.");return;}
   if(type==="video"&&provider==="mux"&&!editingId&&!muxSelectedFile){show(message,"Choisis le fichier vidéo à envoyer sur Mux.");return;}
   if(type==="video"&&provider==="deepstorage"&&!deepStorageStatus.available&&deepFile){show(message,deepStorageStatus.message||"L’API DeepStorage n’est pas disponible.");await checkDeepStorageAvailability(true);return;}
   if(type==="video"&&provider==="onedrive"&&!isOneDriveEmbedUrl(oneDriveSource.value)){show(message,"Ce lien n’est pas un véritable lien Embed OneDrive. Utilise le bouton pour le convertir.");refreshOneDriveHelper();return;}
@@ -831,7 +1076,7 @@ form.addEventListener("submit",async event=>{
       }else if(provider==="r2"){
         if(r2SelectedFile){
           show(message,"Envoi sécurisé de la vidéo vers Cloudflare R2…");
-          const uploaded=await uploadToR2(r2SelectedFile);videoUrl=uploaded.url;videoDownloadUrl=uploaded.url;
+          const uploaded=await uploadAnnouncementToR2(r2SelectedFile);videoUrl=uploaded.url;videoDownloadUrl=uploaded.url;
           if(r2StatusElement)r2StatusElement.textContent="✓ Envoi vers R2 terminé.";
         }else if(editingItem?.video_provider==="r2"){videoUrl=editingItem.video_url;videoDownloadUrl=editingItem.video_download_url||editingItem.video_url;}
         else throw new Error("Choisis le fichier vidéo à envoyer sur Cloudflare R2.");
