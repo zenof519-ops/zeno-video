@@ -71,7 +71,7 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false }
   });
 
-  async function syncAnnouncementMuxState(videoId: string, videoUrl: string, ready: boolean) {
+  async function syncAnnouncementMuxState(videoId: string, videoUrl: string) {
     const { data: linkedVideo, error: linkedVideoError } = await db.from("videos")
       .select("announcement_id")
       .eq("id", videoId)
@@ -80,28 +80,26 @@ Deno.serve(async (req: Request) => {
     if (!linkedVideo?.announcement_id) return;
 
     const { data: announcement, error: announcementError } = await db.from("video_announcements")
-      .select("id,media_type,is_visible")
+      .select("id,media_type,video_url")
       .eq("id", linkedVideo.announcement_id)
       .maybeSingle();
     if (announcementError) throw new Error(announcementError.message);
     if (announcement?.media_type !== "video") return;
 
-    const announcementUpdate: Record<string, unknown> = {
-      video_provider: "mux",
-      video_url: videoUrl,
-      updated_at: new Date().toISOString()
-    };
-    const { error: updateAnnouncementError } = await db.from("video_announcements")
-      .update(announcementUpdate)
-      .eq("id", announcement.id);
-    if (updateAnnouncementError) throw new Error(updateAnnouncementError.message);
-
-    if (ready) {
-      const { error: publishError } = await db.from("videos")
-        .update({ is_published: announcement.is_visible === true })
-        .eq("id", videoId);
-      if (publishError) throw new Error(publishError.message);
+    // Only the initial Mux teaser starts with this token. A later episode
+    // linked to the same announcement must not overwrite the teaser URL.
+    if (typeof announcement.video_url === "string" && announcement.video_url.startsWith("mux-pending:")) {
+      const announcementUpdate: Record<string, unknown> = {
+        video_provider: "mux",
+        video_url: videoUrl,
+        updated_at: new Date().toISOString()
+      };
+      const { error: updateAnnouncementError } = await db.from("video_announcements")
+        .update(announcementUpdate)
+        .eq("id", announcement.id);
+      if (updateAnnouncementError) throw new Error(updateAnnouncementError.message);
     }
+    // Announcement-linked videos stay unpublished until the admin clicks Publish.
   }
 
   if (event.type === "video.asset.created") {
@@ -137,7 +135,7 @@ Deno.serve(async (req: Request) => {
     if (linkedVideoError) return Response.json({ error: linkedVideoError.message }, { status: 500 });
     if (linkedVideo?.id) {
       try {
-        await syncAnnouncementMuxState(linkedVideo.id, playbackId, true);
+        await syncAnnouncementMuxState(linkedVideo.id, playbackId);
       } catch (syncError) {
         return Response.json({ error: syncError instanceof Error ? syncError.message : "Announcement sync failed." }, { status: 500 });
       }
