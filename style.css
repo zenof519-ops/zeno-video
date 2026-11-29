@@ -102,6 +102,59 @@ h2 { color: #fff4ff; }
   font-size: 42px;
   color: var(--zeno-gold);
 }
+.announcement-video-thumb .announcement-clock {
+  position: relative;
+  display: block;
+  width: 48px;
+  height: 48px;
+  border: 3px solid rgba(255,255,255,.96);
+  border-radius: 50%;
+  background: rgba(18,12,35,.55);
+  box-shadow: 0 0 18px rgba(85,217,242,.55), 0 0 30px rgba(237,75,183,.35);
+}
+.announcement-clock-hand {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: block;
+  border-radius: 3px;
+  background: #fff;
+  transform-origin: 50% 100%;
+  transform: translate(-50%,-100%) rotate(0deg);
+}
+.announcement-clock-hour {
+  width: 3px;
+  height: 13px;
+  animation: zeno-clock-hour 24s linear infinite;
+}
+.announcement-clock-minute {
+  width: 2px;
+  height: 19px;
+  background: #ffe58a;
+  animation: zeno-clock-minute 4s linear infinite;
+}
+.announcement-clock::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+  transform: translate(-50%,-50%);
+}
+@keyframes zeno-clock-hour {
+  from { transform: translate(-50%,-100%) rotate(0deg); }
+  to { transform: translate(-50%,-100%) rotate(360deg); }
+}
+@keyframes zeno-clock-minute {
+  from { transform: translate(-50%,-100%) rotate(0deg); }
+  to { transform: translate(-50%,-100%) rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .announcement-clock-hour, .announcement-clock-minute { animation: none; }
+}
 .btn, button {
   display: inline-flex;
   align-items: center;
