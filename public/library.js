@@ -147,14 +147,12 @@ async function loadVideos() {
       const byAnnouncement = new Map(linkedVideos.map(video => [video.announcement_id, video]));
       for (const announcement of announcements) {
         const linked = byAnnouncement.get(announcement.id);
-        const url = announcement.media_type === "video"
-          ? "announcement.html?id=" + encodeURIComponent(announcement.id)
-          : linked
-            ? "watch.html?v=10&a=" + encodeURIComponent(announcement.id)
-            : "announcement.html?id=" + encodeURIComponent(announcement.id);
+        const url = linked
+          ? "watch.html?v=10&a=" + encodeURIComponent(announcement.id)
+          : "announcement.html?id=" + encodeURIComponent(announcement.id);
         const isVideoAnnouncement = announcement.media_type === "video";
-        const label = isVideoAnnouncement ? "À VENIR" : (linked ? "DISPONIBLE" : "À VENIR");
-        makeCard(announcement.title, announcement.description, announcement.cover_url, url, label, linked || null, isVideoAnnouncement ? "video-announcement" : "normal");
+        const label = linked ? "DISPONIBLE" : "À VENIR";
+        makeCard(announcement.title, announcement.description, announcement.cover_url, url, label, linked || null, isVideoAnnouncement && !linked ? "video-announcement" : "normal");
       }
       for (const video of uncategorizedVideos) {
         const url = video.announcement_id ? "watch.html?v=10&a=" + encodeURIComponent(video.announcement_id) : "watch.html?v=10&id=" + encodeURIComponent(video.id);
