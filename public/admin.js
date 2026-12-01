@@ -1664,10 +1664,8 @@ function renderCategoryManager() {
       });
       pinControls.append(removePin);
     }
-    card.append(pinControls);
-
     actions.append(openFolder, publishCategory, rename, empty, remove, permanentRemove);
-    card.append(name, coverPreview, coverControls, count, actions);
+    card.append(name, coverPreview, coverControls, count, pinControls, actions);
     categoryList.append(card);
   }
 }
