@@ -1429,7 +1429,7 @@ async function prepareMuxDownload(video, button) {
 
 async function loadAdminCategories() {
   const { data, error } = await db.from("video_categories")
-    .select("id,name,sort_order,created_at,cover_url,cover_provider,cover_cloudinary_public_id,cover_imagekit_file_id,is_published,is_hidden")
+    .select("id,name,sort_order,created_at,cover_url,cover_provider,cover_cloudinary_public_id,cover_imagekit_file_id,is_published,is_hidden,is_pin_protected")
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });
   if (error) {
@@ -1626,6 +1626,45 @@ function renderCategoryManager() {
     permanentRemove.className = "danger";
     permanentRemove.textContent = "Supprimer la catégorie et ses vidéos";
     permanentRemove.addEventListener("click", () => permanentlyDeleteCategory(category, videosInCategory.length, permanentRemove));
+
+
+    const pinControls = document.createElement("div");
+    pinControls.className = "category-pin-controls";
+    const pinLabel = document.createElement("label");
+    pinLabel.textContent = category.is_pin_protected ? "PIN actif — saisir un nouveau code pour le changer" : "Protéger ce dossier par un PIN";
+    const pinInput = document.createElement("input");
+    pinInput.type = "password"; pinInput.inputMode = "numeric"; pinInput.maxLength = 12;
+    pinInput.placeholder = category.is_pin_protected ? "Nouveau PIN (4 à 12 chiffres)" : "PIN de 4 à 12 chiffres";
+    pinInput.autocomplete = "new-password"; pinLabel.append(pinInput);
+    const savePin = document.createElement("button"); savePin.type = "button"; savePin.className = "alt";
+    savePin.textContent = category.is_pin_protected ? "Changer le PIN" : "Activer la protection";
+    savePin.addEventListener("click", async () => {
+      const pin = pinInput.value.trim();
+      if (!/^\d{4,12}$/.test(pin)) { showMessage(categoryMessage, "Le PIN doit contenir entre 4 et 12 chiffres."); pinInput.focus(); return; }
+      savePin.disabled = true;
+      try {
+        const { data, error } = await db.functions.invoke("category-access", { body: { action: "set_pin", categoryId: category.id, pin } });
+        if (error || !data?.success) throw new Error(data?.error || error?.message || "Impossible d'enregistrer le PIN.");
+        showMessage(categoryMessage, "Protection PIN activée pour « " + category.name + " ».");
+        await loadAdminCategories();
+      } catch (e) { showMessage(categoryMessage, "Erreur : " + e.message); savePin.disabled = false; }
+    });
+    pinControls.append(pinLabel, savePin);
+    if (category.is_pin_protected) {
+      const removePin = document.createElement("button"); removePin.type = "button"; removePin.className = "alt"; removePin.textContent = "Retirer le PIN";
+      removePin.addEventListener("click", async () => {
+        if (!confirm("Retirer la protection PIN du dossier « " + category.name + " » ? Ses vidéos redeviendront accessibles publiquement.")) return;
+        removePin.disabled = true;
+        try {
+          const { data, error } = await db.functions.invoke("category-access", { body: { action: "set_pin", categoryId: category.id, pin: "" } });
+          if (error || !data?.success) throw new Error(data?.error || error?.message || "Impossible de retirer le PIN.");
+          showMessage(categoryMessage, "Protection retirée de « " + category.name + " ».");
+          await loadAdminCategories();
+        } catch (e) { showMessage(categoryMessage, "Erreur : " + e.message); removePin.disabled = false; }
+      });
+      pinControls.append(removePin);
+    }
+    card.append(pinControls);
 
     actions.append(openFolder, publishCategory, rename, empty, remove, permanentRemove);
     card.append(name, coverPreview, coverControls, count, actions);
