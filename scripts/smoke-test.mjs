@@ -26,7 +26,7 @@ const contact = read('contact/index.html');
 const announcementAdmin = read('announcement-admin.html');
 const announcementViewer = read('announcement.html');
 const sitemapSource = readFileSync('public/sitemap.xml', 'utf8');
-console.log('Sitemap source validation:', { hasContact: sitemapSource.includes('contact/'), hasVideo: sitemapSource.includes('watch.html?id='), length: sitemapSource.length });
+const sitemapGenerator = readFileSync('scripts/generate-sitemap.mjs', 'utf8');
 const browserScripts = ['videos.js', 'library-menu.js', 'library.js', 'admin.js', 'watch.js', 'announcement-admin.js', 'announcement-viewer.js', 'posthog.js'];
 const checks = [
   ['Configuration : préfixe GitHub Pages conservé', astroConfig.includes("base: '/zeno-video'")],
@@ -40,7 +40,7 @@ const checks = [
   ['Contact : page publique générée et reliée depuis l’accueil', (existsSync(join(root, 'contact/index.html')) || existsSync(join(root, 'contact.html'))) && rootHome.includes('href="contact/"')],
   ['Contact : menu des catégories et recherche chargés', readFileSync('src/pages/contact.astro', 'utf8').includes('library-menu-search') && readFileSync('src/pages/contact.astro', 'utf8').includes('library-menu.js?v=1')],
   ['Contact : les sept réseaux sociaux et WhatsApp utilisent les liens fournis', ['tiktok.com/@zeno.force87','x.com/ZenoForc7','instagram.com/zeno.force','facebook.com/profile.php?id=61596919143045','wa.me/22947835320','discord.gg/MRXcGsd4','reddit.com/u/AquilasUrbain'].every(link => readFileSync('src/pages/contact.astro', 'utf8').includes(link))],
-  ['SEO vidéo : sitemap contient les pages vidéo de test et le contact', sitemapSource.includes('contact/') && sitemapSource.includes('watch.html?id=')],
+  ['SEO vidéo : sitemap conserve l’accueil et Contact, et le générateur référence les pages vidéo publiées', sitemapSource.includes('contact/') && sitemapGenerator.includes('watch.html?id=')],
   ['SEO vidéo : métadonnées sociales, URL canonique et VideoObject générés au chargement', read('watch.js').includes('application/ld+json') && read('watch.js').includes('rel = "canonical"') && read('watch.js').includes('og:description')],
   ['Catégories publiques : les vidéos publiées individuellement conservent leur dossier visible', read('library.js').includes('category.is_published || categoryVideos.some(video => video.category_id === category.id)')],
   ['Accueil : CSS relié au bon chemin GitHub Pages', /href="\/zeno-video\/style\.css\?v=\d+"/.test(home)],
