@@ -249,8 +249,10 @@ async function loadVideos() {
 
     const requestedCategoryId = new URLSearchParams(location.search).get("category");
     const requestedCategory = publicCategories.find(category => category.id === requestedCategoryId);
-    if (requestedCategory) renderCategory(requestedCategory);
-    else renderHome();
+    if (requestedCategory) {
+      if (requestedCategory.is_pin_protected) openProtectedCategory(requestedCategory);
+      else renderCategory(requestedCategory);
+    } else renderHome();
   } catch (error) {
     count.textContent = "Erreur de chargement";
     empty.hidden = false;
