@@ -20,7 +20,7 @@
     for (const category of categories) {
       const link = document.createElement("a");
       link.className = "site-menu-category";
-      link.textContent = category.name;
+      link.textContent = (category.is_pin_protected ? "🔒 " : "") + category.name;
       const destination = new URL(homeLink.href, location.href);
       destination.searchParams.set("category", category.id);
       destination.hash = "videos";
@@ -69,7 +69,7 @@
     Promise.all([
       fetch(`${SUPABASE_URL}/rest/v1/videos?select=id,category_id,announcement_id&is_published=eq.true`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/video_announcements?select=id&is_visible=eq.true`, { headers }),
-      fetch(`${SUPABASE_URL}/rest/v1/video_categories?select=id,name,sort_order,is_published,is_hidden&order=sort_order.asc,name.asc`, { headers })
+      fetch(`${SUPABASE_URL}/rest/v1/video_categories?select=id,name,sort_order,is_published,is_hidden,is_pin_protected&order=sort_order.asc,name.asc`, { headers })
     ]).then(async ([videoResponse, announcementResponse, categoryResponse]) => {
       if (!videoResponse.ok || !announcementResponse.ok || !categoryResponse.ok) throw new Error("Chargement des catégories impossible.");
       const [videos, announcements, categories] = await Promise.all([
