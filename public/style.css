@@ -553,3 +553,20 @@ footer { padding: 24px 18px; border-top: 1px solid rgba(237,75,183,.25); color: 
   .site-menu-panel { max-height: min(78vh, 560px); overflow-y: auto; }
   .site-menu-categories { max-height: min(34vh, 220px); }
 }
+
+/* Secure category PIN modal */
+.zeno-pin-overlay{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:18px;background:rgba(7,5,18,.82);backdrop-filter:blur(10px)}
+.zeno-pin-dialog{position:relative;width:min(100%,390px);padding:28px 22px 22px;border:1px solid rgba(190,145,255,.32);border-radius:24px;background:linear-gradient(155deg,#21143b,#100d20 75%);box-shadow:0 24px 80px rgba(0,0,0,.55);color:#fff;text-align:center}
+.zeno-pin-close{position:absolute;right:14px;top:10px;border:0;background:transparent;color:#c9b8e8;font-size:28px;cursor:pointer}
+.zeno-pin-icon{font-size:34px;margin-bottom:8px}.zeno-pin-dialog h2{margin:4px 0 8px}.zeno-pin-dialog p{color:#c8bddb;font-size:14px}
+.zeno-pin-input{display:block;width:100%;margin:18px 0 14px;padding:13px;border:1px solid #70539a;border-radius:12px;background:#0c0916;color:#fff;text-align:center;font-size:24px;letter-spacing:10px}
+.zeno-pin-keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:14px}
+.zeno-pin-key{min-height:46px;border:1px solid rgba(196,163,255,.2);border-radius:12px;background:#30204a;color:#fff;font-size:18px;cursor:pointer}
+.zeno-pin-key:active{background:#594080}.zeno-pin-key:first-child{font-size:12px}
+.zeno-pin-submit{width:100%;padding:13px;border:0;border-radius:12px;background:linear-gradient(90deg,#a86cff,#e29bff);color:#180d2b;font-weight:800;cursor:pointer}
+.zeno-pin-submit:disabled{opacity:.6}.zeno-pin-error{min-height:20px;color:#ff9aaf!important}.zeno-pin-status{min-height:18px}
+.category-lock-mark{position:absolute;right:12px;top:10px;font-size:19px;filter:drop-shadow(0 2px 5px #000)}
+.category-pin-controls{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:end;margin:14px 0;padding:14px;border:1px solid rgba(190,145,255,.2);border-radius:14px;background:rgba(120,80,170,.08)}
+.category-pin-controls label{display:grid;gap:6px;font-size:13px;color:#d6c8ed}
+.category-pin-controls input{width:100%;min-width:0;padding:10px;border:1px solid #665080;border-radius:9px;background:#100d1b;color:#fff}
+@media(max-width:600px){.category-pin-controls{grid-template-columns:1fr}.category-pin-controls button{width:100%}}

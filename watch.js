@@ -314,23 +314,19 @@ async function loadVideo() {
     }
     if (!id) throw new Error("Vidéo introuvable");
 
-    const response = await fetch(
-      `${SUPABASE_URL}/rest/v1/videos?select=id,title,description,thumbnail_url,thumbnail_provider,playback_url,download_url,cloudinary_public_id,format,provider,mux_playback_id,created_at,category_id&id=eq.${encodeURIComponent(id)}&is_published=eq.true`,
-      {
-        headers: {
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${SUPABASE_KEY}`
-        }
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error(
-        "Impossible de récupérer cette vidéo."
-      );
+    let videos = [];
+    const protectedCachedVideo = sessionStorage.getItem("zeno_protected_video_" + id);
+    if (protectedCachedVideo) {
+      try { videos = [JSON.parse(protectedCachedVideo)]; } catch { sessionStorage.removeItem("zeno_protected_video_" + id); }
     }
-
-    const videos = await response.json();
+    if (!videos.length) {
+      const response = await fetch(
+        `${SUPABASE_URL}/rest/v1/videos?select=id,title,description,thumbnail_url,thumbnail_provider,playback_url,download_url,cloudinary_public_id,format,provider,mux_playback_id,created_at,category_id&id=eq.${encodeURIComponent(id)}&is_published=eq.true`,
+        { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
+      );
+      if (!response.ok) throw new Error("Impossible de récupérer cette vidéo.");
+      videos = await response.json();
+    }
     const video = videos[0];
 
     if (!video) {

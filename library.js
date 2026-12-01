@@ -24,7 +24,7 @@ async function loadVideos() {
     const [videoResponse, announcementResponse, categoryResponse] = await Promise.all([
       fetch(`${SUPABASE_URL}/rest/v1/videos?select=id,title,description,playback_url,download_url,thumbnail_url,cloudinary_public_id,provider,announcement_id,category_id&is_published=eq.true&order=sort_order.asc,created_at.desc`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/video_announcements?select=id,title,description,cover_url,scheduled_for,media_type,video_url&is_visible=eq.true&order=created_at.desc`, { headers }),
-      fetch(`${SUPABASE_URL}/rest/v1/video_categories?select=id,name,sort_order,cover_url,is_published,is_hidden&order=sort_order.asc,name.asc`, { headers })
+      fetch(`${SUPABASE_URL}/rest/v1/video_categories?select=id,name,sort_order,cover_url,is_published,is_hidden,is_pin_protected&order=sort_order.asc,name.asc`, { headers })
     ]);
     if (!videoResponse.ok) throw new Error("Supabase (" + videoResponse.status + ") : " + await videoResponse.text());
     if (!announcementResponse.ok) throw new Error("Chargement des annonces impossible (" + announcementResponse.status + ").");
@@ -132,9 +132,10 @@ async function loadVideos() {
         name.textContent = category.name;
         const amount = document.createElement("span");
         amount.className = "category-folder-count";
-        amount.textContent = total + (total > 1 ? " vidéos" : " vidéo");
+        amount.textContent = category.is_pin_protected ? "🔒 PIN requis" : total + (total > 1 ? " vidéos" : " vidéo");
+        if (category.is_pin_protected) { const lock = document.createElement("span"); lock.className = "category-lock-mark"; lock.textContent = "🔒"; lock.setAttribute("aria-label", "Dossier protégé par PIN"); folder.append(lock); }
         button.append(folder, name, amount);
-        button.addEventListener("click", () => renderCategory(category));
+        button.addEventListener("click", () => category.is_pin_protected ? openProtectedCategory(category) : renderCategory(category));
         categoryFilters.append(button);
       }
 
@@ -161,7 +162,66 @@ async function loadVideos() {
       }
     }
 
-    function renderCategory(category) {
+
+    async function openProtectedCategory(category) {
+      const cached = sessionStorage.getItem("zeno_protected_category_" + category.id);
+      if (cached) {
+        try { renderCategory(category, JSON.parse(cached)); return; } catch { sessionStorage.removeItem("zeno_protected_category_" + category.id); }
+      }
+      const overlay = document.createElement("div");
+      overlay.className = "zeno-pin-overlay";
+      const dialog = document.createElement("section");
+      dialog.className = "zeno-pin-dialog";
+      dialog.setAttribute("role", "dialog"); dialog.setAttribute("aria-modal", "true");
+      const close = document.createElement("button"); close.type = "button"; close.className = "zeno-pin-close"; close.textContent = "×"; close.setAttribute("aria-label", "Fermer");
+      const icon = document.createElement("div"); icon.className = "zeno-pin-icon"; icon.textContent = "🔒";
+      const title = document.createElement("h2"); title.textContent = category.name;
+      const subtitle = document.createElement("p"); subtitle.textContent = "Ce dossier est protégé. Saisis le PIN pour accéder aux vidéos.";
+      const input = document.createElement("input"); input.className = "zeno-pin-input"; input.type = "password"; input.inputMode = "numeric"; input.maxLength = 12; input.placeholder = "••••"; input.autocomplete = "one-time-code"; input.setAttribute("aria-label", "Code PIN");
+      const error = document.createElement("p"); error.className = "zeno-pin-error"; error.setAttribute("aria-live", "polite");
+      const keypad = document.createElement("div"); keypad.className = "zeno-pin-keypad";
+      const status = document.createElement("p"); status.className = "zeno-pin-status";
+      let busy = false;
+      const closeModal = () => overlay.remove();
+      close.addEventListener("click", closeModal);
+      overlay.addEventListener("click", e => { if (e.target === overlay) closeModal(); });
+      for (const key of ["1","2","3","4","5","6","7","8","9","clear","0","back"]) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "zeno-pin-key";
+        b.textContent = key === "clear" ? "Effacer" : key === "back" ? "⌫" : key;
+        b.addEventListener("click", () => {
+          if (key === "clear") input.value = "";
+          else if (key === "back") input.value = input.value.slice(0,-1);
+          else if (input.value.length < 12) input.value += key;
+          input.dispatchEvent(new Event("input"));
+        });
+        keypad.append(b);
+      }
+      const submit = document.createElement("button"); submit.type = "button"; submit.className = "zeno-pin-submit"; submit.textContent = "Déverrouiller";
+      async function verify() {
+        if (busy) return;
+        if (!/^\d{4,12}$/.test(input.value)) { error.textContent = "Entre un PIN de 4 à 12 chiffres."; return; }
+        busy = true; submit.disabled = true; status.textContent = "Vérification…"; error.textContent = "";
+        try {
+          const response = await fetch(`${SUPABASE_URL}/functions/v1/category-access`, {
+            method: "POST", headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "verify", categoryId: category.id, pin: input.value })
+          });
+          const result = await response.json();
+          if (!response.ok || !result.success) throw new Error(result.error || "PIN incorrect.");
+          const videos = Array.isArray(result.videos) ? result.videos : [];
+          sessionStorage.setItem("zeno_protected_category_" + category.id, JSON.stringify(videos));
+          for (const video of videos) sessionStorage.setItem("zeno_protected_video_" + video.id, JSON.stringify(video));
+          closeModal(); renderCategory(category, videos);
+        } catch (e) { error.textContent = e.message || "Impossible de vérifier le PIN."; input.value = ""; input.focus(); }
+        finally { busy = false; submit.disabled = false; status.textContent = ""; }
+      }
+      submit.addEventListener("click", verify);
+      input.addEventListener("keydown", e => { if (e.key === "Enter") verify(); });
+      dialog.append(close, icon, title, subtitle, input, keypad, error, submit, status);
+      overlay.append(dialog); document.body.append(overlay); input.focus();
+    }
+
+    function renderCategory(category, protectedVideos = null) {
       categoryFilters.replaceChildren();
       categoryFilters.hidden = false;
       const navigation = document.createElement("div");
@@ -177,7 +237,7 @@ async function loadVideos() {
       categoryFilters.append(navigation);
 
       grid.replaceChildren();
-      const visibleVideos = categoryVideos.filter(video => video.category_id === category.id);
+      const visibleVideos = protectedVideos || categoryVideos.filter(video => video.category_id === category.id);
       count.textContent = visibleVideos.length + (visibleVideos.length > 1 ? " vidéos" : " vidéo");
       empty.hidden = visibleVideos.length !== 0;
       empty.textContent = "Aucune vidéo dans cette catégorie pour le moment.";
@@ -189,8 +249,10 @@ async function loadVideos() {
 
     const requestedCategoryId = new URLSearchParams(location.search).get("category");
     const requestedCategory = publicCategories.find(category => category.id === requestedCategoryId);
-    if (requestedCategory) renderCategory(requestedCategory);
-    else renderHome();
+    if (requestedCategory) {
+      if (requestedCategory.is_pin_protected) openProtectedCategory(requestedCategory);
+      else renderCategory(requestedCategory);
+    } else renderHome();
   } catch (error) {
     count.textContent = "Erreur de chargement";
     empty.hidden = false;
