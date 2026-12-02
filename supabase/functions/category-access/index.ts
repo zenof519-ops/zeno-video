@@ -76,9 +76,24 @@ Deno.serve(async(req:Request)=>{
         return json({error:"PIN incorrect. Vérifie ton code et réessaie."},401,origin);
       }
       await service.from("category_pin_attempts").delete().eq("category_id",categoryId).eq("ip_hash",hashedIp);
-      const {data:videos,error:videosError}=await service.from("videos").select("id,title,description,thumbnail_url,thumbnail_provider,playback_url,download_url,cloudinary_public_id,format,provider,mux_playback_id,created_at,category_id,announcement_id,is_published,sort_order").eq("category_id",categoryId).eq("is_published",true).is("announcement_id",null).order("sort_order",{ascending:true}).order("created_at",{ascending:false});
+      const {data:allCategories,error:categoriesError}=await service.from("video_categories")
+        .select("id,name,parent_id,sort_order,cover_url,is_published,is_hidden,is_pin_protected")
+        .order("sort_order",{ascending:true}).order("name",{ascending:true});
+      if(categoriesError)throw categoriesError;
+      const categoryIds=new Set([categoryId]);
+      let frontier=[categoryId];
+      while(frontier.length){
+        const next=(allCategories||[]).filter((item:any)=>item.parent_id && frontier.includes(item.parent_id) && !categoryIds.has(item.id));
+        frontier=next.map((item:any)=>item.id);
+        for(const item of next)categoryIds.add(item.id);
+      }
+      const allowedCategories=(allCategories||[]).filter((item:any)=>categoryIds.has(item.id));
+      const {data:videos,error:videosError}=await service.from("videos")
+        .select("id,title,description,thumbnail_url,thumbnail_provider,playback_url,download_url,cloudinary_public_id,format,provider,mux_playback_id,created_at,category_id,announcement_id,is_published,sort_order")
+        .in("category_id",Array.from(categoryIds)).eq("is_published",true).is("announcement_id",null)
+        .order("sort_order",{ascending:true}).order("created_at",{ascending:false});
       if(videosError)throw videosError;
-      return json({success:true,videos:videos||[]},200,origin);
+      return json({success:true,categories:allowedCategories,videos:videos||[]},200,origin);
     }
     return json({error:"Action inconnue."},400,origin);
   }catch(error){console.error("category-access:",error);return json({error:"Le service de protection est momentanément indisponible."},500,origin);}
