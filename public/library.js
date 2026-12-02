@@ -138,16 +138,16 @@ async function loadVideos() {
       button.className = "category-folder";
       const folder = document.createElement("span");
       folder.className = "category-folder-art";
-      if (category.cover_url) {
-        try {
-          const cover = new URL(category.cover_url);
-          if (cover.protocol === "https:") folder.style.setProperty("--folder-cover", "url(" + JSON.stringify(cover.href) + ")");
-        } catch {}
-      } else {
+      if (!category.cover_url) {
         const zenoHead = document.createElement("span");
         zenoHead.className = "category-folder-zeno-head";
         zenoHead.setAttribute("aria-hidden", "true");
         folder.append(zenoHead);
+      } else {
+        try {
+          const cover = new URL(category.cover_url);
+          if (cover.protocol === "https:") folder.style.setProperty("--folder-cover", "url(" + JSON.stringify(cover.href) + ")");
+        } catch {}
       }
       const name = document.createElement("strong");
       name.textContent = category.name;
