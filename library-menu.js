@@ -7,6 +7,7 @@
   if (!toggle || !submenu || !list || !search || !homeLink) return;
 
   function renderCategories(categories) {
+    categories = categories.filter(category => !category.parent_id);
     list.replaceChildren();
     if (!categories.length) {
       const empty = document.createElement("p");
@@ -69,7 +70,7 @@
     Promise.all([
       fetch(`${SUPABASE_URL}/rest/v1/videos?select=id,category_id,announcement_id&is_published=eq.true`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/video_announcements?select=id&is_visible=eq.true`, { headers }),
-      fetch(`${SUPABASE_URL}/rest/v1/video_categories?select=id,name,sort_order,is_published,is_hidden,is_pin_protected&order=sort_order.asc,name.asc`, { headers })
+      fetch(`${SUPABASE_URL}/rest/v1/video_categories?select=id,name,parent_id,sort_order,is_published,is_hidden,is_pin_protected&order=sort_order.asc,name.asc`, { headers })
     ]).then(async ([videoResponse, announcementResponse, categoryResponse]) => {
       if (!videoResponse.ok || !announcementResponse.ok || !categoryResponse.ok) throw new Error("Chargement des catégories impossible.");
       const [videos, announcements, categories] = await Promise.all([
