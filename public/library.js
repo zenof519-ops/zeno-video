@@ -192,7 +192,18 @@ async function loadVideos() {
     async function openProtectedCategory(category, initialCategory = category) {
       const cached = sessionStorage.getItem("zeno_protected_category_" + category.id);
       if (cached) {
-        try { renderCategory(initialCategory, JSON.parse(cached)); return; } catch { sessionStorage.removeItem("zeno_protected_category_" + category.id); }
+        try {
+          const cachedAccess = JSON.parse(cached);
+          if (cachedAccess && !Array.isArray(cachedAccess) &&
+              Array.isArray(cachedAccess.categories) && Array.isArray(cachedAccess.videos)) {
+            renderCategory(initialCategory, cachedAccess);
+            return;
+          }
+          // Ancien format : tableau de vidéos seul. Il faut redemander le PIN pour charger l'arborescence complète.
+          sessionStorage.removeItem("zeno_protected_category_" + category.id);
+        } catch {
+          sessionStorage.removeItem("zeno_protected_category_" + category.id);
+        }
       }
       const overlay = document.createElement("div");
       overlay.className = "zeno-pin-overlay";
