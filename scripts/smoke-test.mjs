@@ -32,7 +32,7 @@ const checks = [
   ['Configuration : préfixe GitHub Pages conservé', astroConfig.includes("base: '/zeno-video'")],
   ['Accueil : contenu Zeno Video généré', home.includes('ZENO VIDEO') && home.includes('Bienvenue dans')],
   ['Accueil : zone de galerie générée', home.includes('video-grid') && home.includes('video-count')],
-  ['Menu public : bibliothèque dépliable avec recherche et liste dynamique des catégories', home.includes('library-menu-toggle') && home.includes('library-menu-search') && home.includes('library-menu-categories') && home.includes('library-menu.js?v=1')],
+  ['Menu public : bibliothèque dépliable avec recherche et liste dynamique des catégories', home.includes('library-menu-toggle') && home.includes('library-menu-search') && home.includes('library-menu-categories') && home.includes('library-menu.js?v=2')],
   ['Menu public : les catégories ouvrent directement leur dossier par identifiant URL', read('library.js').includes('new URLSearchParams(location.search).get("category")') && read('library-menu.js').includes('searchParams.set("category", category.id)')],
   ['Menu public : les catégories visibles sont transmises depuis la galerie avec leurs ancêtres', read('library.js').includes('const directlyVisible = new Set(categories') && read('library.js').includes('window.ZenoLibraryMenu?.setCategories(publicCategories)') && read('library-menu.js').includes('categories.filter(category => !category.parent_id)')],
   ['Pages publiques : index.html racine contient les conteneurs des dossiers et des vidéos', rootHome.includes('id="category-filters"') && rootHome.includes('id="video-grid"') && rootHome.includes('id="empty-message"')],
