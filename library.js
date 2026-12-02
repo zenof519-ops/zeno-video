@@ -118,8 +118,8 @@ async function loadVideos() {
       card.append(copy); grid.append(card);
     }
 
-    function makeFolderCard(category, onClick, isUnlocked = false) {
-      const total = categoryVideos.filter(video => video.category_id === category.id).length;
+    function makeFolderCard(category, onClick, isUnlocked = false, access = null) {
+      const total = (access?.videos || categoryVideos).filter(video => video.category_id === category.id).length;
       const childCount = getCategoryChildren(category.id).length;
       const button = document.createElement("button");
       button.type = "button";
@@ -295,7 +295,7 @@ async function loadVideos() {
             if (protectedRoot) openProtectedCategory(protectedRoot);
             else renderCategory(child);
           }
-        }, Boolean(access)));
+        }, Boolean(access), access));
       }
       for (const video of visibleVideos) {
         const url = "watch.html?v=10&id=" + encodeURIComponent(video.id);
