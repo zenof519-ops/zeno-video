@@ -1613,8 +1613,13 @@ function renderCategoryManager() {
     hierarchy.textContent = getCategoryPath(category);
     // Un dossier est effectivement publié s'il est marqué publié OU si au moins
     // une de ses vidéos indépendantes est publiée individuellement.
-    const isCategoryEffectivelyPublished = Boolean(category.is_published) ||
-      videosInCategory.some(video => video.is_published);
+    const categoryTreeIds = new Set([category.id, ...getCategoryDescendantIds(category.id)]);
+    const videosInCategoryTree = adminVideosCache.filter(video =>
+      categoryTreeIds.has(video.category_id) && !video.announcement_id
+    );
+    const isCategoryEffectivelyPublished =
+      categoriesCache.some(item => categoryTreeIds.has(item.id) && item.is_published) ||
+      videosInCategoryTree.some(video => video.is_published);
     const publishCategory = document.createElement("button");
     publishCategory.type = "button";
     publishCategory.className = "alt";
@@ -1630,7 +1635,7 @@ function renderCategoryManager() {
 
       const { error: videosError } = await db.from("videos")
         .update({ is_published: nextPublishedState })
-        .eq("category_id", category.id)
+        .in("category_id", Array.from(categoryTreeIds))
         .is("announcement_id", null);
       if (videosError) {
         publishCategory.disabled = false;
@@ -1640,7 +1645,7 @@ function renderCategoryManager() {
 
       const { error: categoryError } = await db.from("video_categories")
         .update({ is_published: nextPublishedState, is_hidden: false })
-        .eq("id", category.id);
+        .in("id", Array.from(categoryTreeIds));
       if (categoryError) {
         showMessage(categoryMessage, "Les vidéos ont été " + (nextPublishedState ? "publiées" : "dépubliées") + ", mais le statut du dossier n'a pas pu être enregistré : " + categoryError.message);
         await loadAdminVideos();
@@ -1648,7 +1653,7 @@ function renderCategoryManager() {
         return;
       }
 
-      showMessage(categoryMessage, "Dossier « " + category.name + " » et toutes ses vidéos " + (nextPublishedState ? "publiés." : "dépubliés."));
+      showMessage(categoryMessage, "Dossier « " + category.name + " », ses sous-dossiers et toutes leurs vidéos " + (nextPublishedState ? "publiés." : "dépubliés.") );
       await loadAdminVideos();
       await loadAdminCategories();
     });
