@@ -24,7 +24,7 @@ async function loadVideos() {
     const [videoResponse, announcementResponse, categoryResponse] = await Promise.all([
       fetch(`${SUPABASE_URL}/rest/v1/videos?select=id,title,description,playback_url,download_url,thumbnail_url,cloudinary_public_id,provider,announcement_id,category_id&is_published=eq.true&order=sort_order.asc,created_at.desc`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/video_announcements?select=id,title,description,cover_url,scheduled_for,media_type,video_url&is_visible=eq.true&order=created_at.desc`, { headers }),
-      fetch(`${SUPABASE_URL}/rest/v1/video_categories?select=id,name,parent_id,sort_order,cover_url,is_published,is_hidden,is_pin_protected&order=sort_order.asc,name.asc`, { headers })
+      fetch(`${SUPABASE_URL}/rest/v1/rpc/get_public_video_categories`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: "{}" })
     ]);
     if (!videoResponse.ok) throw new Error("Supabase (" + videoResponse.status + ") : " + await videoResponse.text());
     if (!announcementResponse.ok) throw new Error("Chargement des annonces impossible (" + announcementResponse.status + ").");
@@ -36,19 +36,7 @@ async function loadVideos() {
     const linkedVideos = videos.filter(video => video.announcement_id && announcementIds.has(video.announcement_id));
     const regularVideos = videos.filter(video => !video.announcement_id || !announcementIds.has(video.announcement_id));
     const categoryVideos = regularVideos;
-    const directlyVisible = new Set(categories
-      .filter(category => category.is_published || categoryVideos.some(video => video.category_id === category.id))
-      .map(category => category.id));
-    // Remonter les ancêtres des dossiers visibles afin de ne jamais perdre le chemin d'accès.
-    for (const category of categories) {
-      if (!directlyVisible.has(category.id)) continue;
-      let parentId = category.parent_id, guard = 0;
-      while (parentId && guard++ < categories.length) {
-        directlyVisible.add(parentId);
-        parentId = categories.find(item => item.id === parentId)?.parent_id || null;
-      }
-    }
-    const publicCategories = categories.filter(category => directlyVisible.has(category.id));
+    const publicCategories = categories;
     const getProtectedAncestor = category => {
       let current = category, protectedCategory = null, guard = 0;
       while (current && guard++ < categories.length) {
