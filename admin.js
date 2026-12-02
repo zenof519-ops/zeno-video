@@ -1852,11 +1852,15 @@ categoryForm?.addEventListener("submit", async event => {
   if (!name) { showMessage(categoryMessage, "Indique un nom pour cette catégorie."); return; }
   const parentSelect = document.getElementById("category-parent-id");
   const parentId = parentSelect?.value || null;
+  const siblingOrders = categoriesCache
+    .filter(item => (item.parent_id || null) === (parentId || null))
+    .map(item => Number(item.sort_order) || 0);
+  const nextCategorySortOrder = siblingOrders.length ? Math.max(...siblingOrders) + 10 : 10;
   const submit = categoryForm.querySelector('button[type="submit"]');
   submit.disabled = true;
   try {
     const { data, error } = await db.from("video_categories")
-      .insert({ name, parent_id: parentId })
+      .insert({ name, parent_id: parentId, sort_order: nextCategorySortOrder })
       .select("id,name,parent_id,sort_order,created_at,cover_url,cover_provider,cover_cloudinary_public_id,cover_imagekit_file_id,is_published,is_hidden")
       .single();
     if (error) throw new Error(error.code === "23505" ? "Une catégorie porte déjà ce nom." : error.message);
