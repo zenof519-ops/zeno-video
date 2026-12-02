@@ -66,20 +66,13 @@
   if (!document.getElementById("video-grid")) {
     const SUPABASE_URL = "https://pvzucwayxudnnmskkodk.supabase.co";
     const SUPABASE_KEY = "sb_publishable_v8D1gyzp2peCtsYj7Zxh8w_PdSAiajV";
-    const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
-    Promise.all([
-      fetch(`${SUPABASE_URL}/rest/v1/videos?select=id,category_id,announcement_id&is_published=eq.true`, { headers }),
-      fetch(`${SUPABASE_URL}/rest/v1/video_announcements?select=id&is_visible=eq.true`, { headers }),
-      fetch(`${SUPABASE_URL}/rest/v1/video_categories?select=id,name,parent_id,sort_order,is_published,is_hidden,is_pin_protected&order=sort_order.asc,name.asc`, { headers })
-    ]).then(async ([videoResponse, announcementResponse, categoryResponse]) => {
-      if (!videoResponse.ok || !announcementResponse.ok || !categoryResponse.ok) throw new Error("Chargement des catégories impossible.");
-      const [videos, announcements, categories] = await Promise.all([
-        videoResponse.json(), announcementResponse.json(), categoryResponse.json()
-      ]);
-      const announcementIds = new Set(announcements.map(item => item.id));
-      const categoryVideos = videos.filter(video => !video.announcement_id || !announcementIds.has(video.announcement_id));
-      const publicCategories = categories.filter(category => category.is_published || categoryVideos.some(video => video.category_id === category.id));
-      renderCategories(publicCategories);
+    const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" };
+    fetch(`${SUPABASE_URL}/rest/v1/rpc/get_public_video_categories`, {
+      method: "POST", headers, body: "{}"
+    }).then(async response => {
+      if (!response.ok) throw new Error("Chargement des catégories impossible.");
+      const categories = await response.json();
+      renderCategories(categories);
     }).catch(error => {
       console.error("Menu des catégories :", error);
       list.replaceChildren();
