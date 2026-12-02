@@ -1518,7 +1518,7 @@ async function saveCategoryParent(category, parentId, button) {
     showMessage(categoryMessage, "« " + category.name + " » a été déplacé dans « " + (categoriesCache.find(item => item.id === parentId)?.name || "la bibliothèque") + " ».");
     await loadAdminCategories();
   } catch (error) {
-    showMessage(categoryMessage, "Impossible de déplacer le dossier : " + error.message);
+    showMessage(categoryMessage, "Impossible de déplacer le dossier : " + (error.code === "23505" ? "un dossier de même nom existe déjà dans le dossier de destination." : error.message));
     button.disabled = false;
   }
 }
@@ -1863,7 +1863,7 @@ categoryForm?.addEventListener("submit", async event => {
       .insert({ name, parent_id: parentId, sort_order: nextCategorySortOrder })
       .select("id,name,parent_id,sort_order,created_at,cover_url,cover_provider,cover_cloudinary_public_id,cover_imagekit_file_id,is_published,is_hidden")
       .single();
-    if (error) throw new Error(error.code === "23505" ? "Une catégorie porte déjà ce nom." : error.message);
+    if (error) throw new Error(error.code === "23505" ? "Un dossier de même nom existe déjà à cet emplacement." : error.message);
     categoryNameInput.value = "";
     if (parentSelect) parentSelect.value = "";
     showMessage(categoryMessage, "Catégorie « " + data.name + " » créée.");
