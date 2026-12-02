@@ -201,10 +201,10 @@ async function loadVideos() {
     }
 
 
-    async function openProtectedCategory(category) {
+    async function openProtectedCategory(category, initialCategory = category) {
       const cached = sessionStorage.getItem("zeno_protected_category_" + category.id);
       if (cached) {
-        try { renderCategory(category, JSON.parse(cached)); return; } catch { sessionStorage.removeItem("zeno_protected_category_" + category.id); }
+        try { renderCategory(initialCategory, JSON.parse(cached)); return; } catch { sessionStorage.removeItem("zeno_protected_category_" + category.id); }
       }
       const overlay = document.createElement("div");
       overlay.className = "zeno-pin-overlay";
@@ -265,7 +265,7 @@ async function loadVideos() {
           access.categories = access.categories.filter(item => visibleAccessIds.has(item.id));
           sessionStorage.setItem("zeno_protected_category_" + category.id, JSON.stringify(access));
           for (const video of access.videos) sessionStorage.setItem("zeno_protected_video_" + video.id, JSON.stringify(video));
-          closeModal(); renderCategory(category, access);
+          closeModal(); renderCategory(initialCategory, access);
         } catch (e) { error.textContent = e.message || "Impossible de vérifier le PIN."; input.value = ""; input.focus(); }
         finally { busy = false; submit.disabled = false; status.textContent = ""; }
       }
@@ -319,7 +319,7 @@ async function loadVideos() {
     const requestedCategory = publicCategories.find(category => category.id === requestedCategoryId);
     if (requestedCategory) {
       const protectedRoot = getProtectedAncestor(requestedCategory);
-      if (protectedRoot) openProtectedCategory(protectedRoot);
+      if (protectedRoot) openProtectedCategory(protectedRoot, requestedCategory);
       else renderCategory(requestedCategory);
     } else renderHome();
   } catch (error) {
