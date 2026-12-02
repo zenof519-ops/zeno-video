@@ -1756,7 +1756,7 @@ function renderCategoryManager() {
     remove.className = "danger";
     remove.textContent = "Supprimer la catégorie";
     remove.addEventListener("click", async () => {
-      if (!confirm("Supprimer la catégorie « " + category.name + " » ? Les vidéos seront conservées et redeviendront sans catégorie.")) return;
+      if (!confirm("Supprimer la catégorie « " + category.name + " » ? Les vidéos directes seront conservées sans catégorie. Ses sous-dossiers seront conservés et replacés dans la bibliothèque principale.")) return;
       remove.disabled = true;
       remove.disabled = true;
       const { data, error } = await db.functions.invoke("delete-video-permanently", {
@@ -1882,8 +1882,11 @@ async function permanentlyDeleteCategory(category, displayedCount, button) {
   const { data: videos, error: listError } = await db.from("videos").select("id,title,provider,cloudinary_public_id,mux_asset_id,playback_url").eq("category_id", category.id);
   if (listError) { showMessage(categoryMessage, "Impossible de lire les vidéos de cette catégorie : " + listError.message); return; }
   const total = videos?.length || 0;
+  const childCount = categoriesCache.filter(item => item.parent_id === category.id).length;
   const warning = "SUPPRESSION DÉFINITIVE\n\nLe dossier « " + category.name + " » et ses " + total +
-    " vidéo(s) vont être supprimés de Zeno Video. Cette action est irréversible.\n\nCloudinary, Mux et Cloudflare R2 seront sollicités lorsque leurs connexions sont disponibles. Pour les autres hébergeurs, seules les fiches Zeno Video seront supprimées ; les fichiers distants resteront chez leur hébergeur.\n\nContinuer ?";
+    " vidéo(s) directes vont être supprimés de Zeno Video. Cette action est irréversible.\n\n" +
+    childCount + " sous-dossier(s) seront conservés et replacés dans la bibliothèque principale ; leurs vidéos ne seront pas supprimées.\n\n" +
+    "Cloudinary, Mux et Cloudflare R2 seront sollicités lorsque leurs connexions sont disponibles. Pour les autres hébergeurs, seules les fiches Zeno Video seront supprimées ; les fichiers distants resteront chez leur hébergeur.\n\nContinuer ?";
   if (!confirm(warning)) return;
   button.disabled = true;
   const categoryButtons = categoryList.querySelectorAll("button");
