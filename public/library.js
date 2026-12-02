@@ -250,6 +250,18 @@ async function loadVideos() {
             categories: Array.isArray(result.categories) ? result.categories : [category],
             videos: Array.isArray(result.videos) ? result.videos : []
           };
+          const visibleAccessIds = new Set(access.categories
+            .filter(item => item.is_published || access.videos.some(video => video.category_id === item.id))
+            .map(item => item.id));
+          for (const item of access.categories) {
+            if (!visibleAccessIds.has(item.id)) continue;
+            let parentId = item.parent_id, guard = 0;
+            while (parentId && guard++ < access.categories.length) {
+              visibleAccessIds.add(parentId);
+              parentId = access.categories.find(candidate => candidate.id === parentId)?.parent_id || null;
+            }
+          }
+          access.categories = access.categories.filter(item => visibleAccessIds.has(item.id));
           sessionStorage.setItem("zeno_protected_category_" + category.id, JSON.stringify(access));
           for (const video of access.videos) sessionStorage.setItem("zeno_protected_video_" + video.id, JSON.stringify(video));
           closeModal(); renderCategory(category, access);
