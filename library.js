@@ -24,7 +24,7 @@ async function loadVideos() {
     const [videoResponse, announcementResponse, categoryResponse] = await Promise.all([
       fetch(`${SUPABASE_URL}/rest/v1/videos?select=id,title,description,playback_url,download_url,thumbnail_url,cloudinary_public_id,provider,announcement_id,category_id&is_published=eq.true&order=sort_order.asc,created_at.desc`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/video_announcements?select=id,title,description,cover_url,scheduled_for,media_type,video_url&is_visible=eq.true&order=created_at.desc`, { headers }),
-      fetch(`${SUPABASE_URL}/rest/v1/video_categories?select=id,name,sort_order,cover_url,is_published,is_hidden,is_pin_protected&order=sort_order.asc,name.asc`, { headers })
+      fetch(`${SUPABASE_URL}/rest/v1/video_categories?select=id,name,parent_id,sort_order,cover_url,is_published,is_hidden,is_pin_protected&order=sort_order.asc,name.asc`, { headers })
     ]);
     if (!videoResponse.ok) throw new Error("Supabase (" + videoResponse.status + ") : " + await videoResponse.text());
     if (!announcementResponse.ok) throw new Error("Chargement des annonces impossible (" + announcementResponse.status + ").");
@@ -36,7 +36,31 @@ async function loadVideos() {
     const linkedVideos = videos.filter(video => video.announcement_id && announcementIds.has(video.announcement_id));
     const regularVideos = videos.filter(video => !video.announcement_id || !announcementIds.has(video.announcement_id));
     const categoryVideos = regularVideos;
-    const publicCategories = categories.filter(category => category.is_published || categoryVideos.some(video => video.category_id === category.id));
+    const directlyVisible = new Set(categories
+      .filter(category => category.is_published || categoryVideos.some(video => video.category_id === category.id))
+      .map(category => category.id));
+    // Remonter les ancêtres des dossiers visibles afin de ne jamais perdre le chemin d'accès.
+    for (const category of categories) {
+      if (!directlyVisible.has(category.id)) continue;
+      let parentId = category.parent_id, guard = 0;
+      while (parentId && guard++ < categories.length) {
+        directlyVisible.add(parentId);
+        parentId = categories.find(item => item.id === parentId)?.parent_id || null;
+      }
+    }
+    const publicCategories = categories.filter(category => directlyVisible.has(category.id));
+    const getProtectedAncestor = category => {
+      let current = category, protectedCategory = null, guard = 0;
+      while (current && guard++ < categories.length) {
+        if (current.is_pin_protected) protectedCategory = current;
+        current = categories.find(item => item.id === current.parent_id);
+      }
+      // Le dossier protégé le plus haut dans l'arborescence déverrouille toute sa branche.
+      return protectedCategory;
+    };
+    const getCategoryChildren = (parentId, source = publicCategories) =>
+      source.filter(item => (item.parent_id || null) === (parentId || null))
+        .sort((a,b) => (Number(a.sort_order)||0)-(Number(b.sort_order)||0) || a.name.localeCompare(b.name,"fr"));
     window.ZenoLibraryMenu?.setCategories(publicCategories);
     grid.replaceChildren();
 
@@ -106,37 +130,51 @@ async function loadVideos() {
       card.append(copy); grid.append(card);
     }
 
+    function makeFolderCard(category, onClick, isUnlocked = false) {
+      const total = categoryVideos.filter(video => video.category_id === category.id).length;
+      const childCount = getCategoryChildren(category.id).length;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "category-folder";
+      const folder = document.createElement("span");
+      folder.className = "category-folder-art";
+      if (!category.cover_url) {
+        const zenoHead = document.createElement("span");
+        zenoHead.className = "category-folder-zeno-head";
+        zenoHead.setAttribute("aria-hidden", "true");
+        folder.append(zenoHead);
+      } else {
+        try {
+          const cover = new URL(category.cover_url);
+          if (cover.protocol === "https:") folder.style.setProperty("--folder-cover", "url(" + JSON.stringify(cover.href) + ")");
+        } catch {}
+      }
+      const name = document.createElement("strong");
+      name.textContent = category.name;
+      const amount = document.createElement("span");
+      amount.className = "category-folder-count";
+      const locked = category.is_pin_protected && !isUnlocked;
+      amount.textContent = locked ? "🔒 PIN requis" :
+        [childCount ? childCount + (childCount > 1 ? " dossiers" : " dossier") : "", total ? total + (total > 1 ? " vidéos" : " vidéo") : ""].filter(Boolean).join(" · ") || "Dossier vide";
+      if (locked) {
+        const lock = document.createElement("span");
+        lock.className = "category-lock-mark"; lock.textContent = "🔒";
+        lock.setAttribute("aria-label", "Dossier protégé par PIN"); folder.append(lock);
+      }
+      button.append(folder, name, amount);
+      button.addEventListener("click", onClick);
+      return button;
+    }
+
     function renderHome() {
       categoryFilters.replaceChildren();
       categoryFilters.hidden = false;
-      for (const category of publicCategories) {
-        const total = categoryVideos.filter(video => video.category_id === category.id).length;
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "category-folder";
-        const folder = document.createElement("span");
-        folder.className = "category-folder-art";
-        if (category.cover_url) {
-          try {
-            const cover = new URL(category.cover_url);
-            if (cover.protocol === "https:") folder.style.setProperty("--folder-cover", "url(" + JSON.stringify(cover.href) + ")");
-          } catch {}
-        }
-        if (!category.cover_url) {
-          const zenoHead = document.createElement("span");
-          zenoHead.className = "category-folder-zeno-head";
-          zenoHead.setAttribute("aria-hidden", "true");
-          folder.append(zenoHead);
-        }
-        const name = document.createElement("strong");
-        name.textContent = category.name;
-        const amount = document.createElement("span");
-        amount.className = "category-folder-count";
-        amount.textContent = category.is_pin_protected ? "🔒 PIN requis" : total + (total > 1 ? " vidéos" : " vidéo");
-        if (category.is_pin_protected) { const lock = document.createElement("span"); lock.className = "category-lock-mark"; lock.textContent = "🔒"; lock.setAttribute("aria-label", "Dossier protégé par PIN"); folder.append(lock); }
-        button.append(folder, name, amount);
-        button.addEventListener("click", () => category.is_pin_protected ? openProtectedCategory(category) : renderCategory(category));
-        categoryFilters.append(button);
+      for (const category of getCategoryChildren(null)) {
+        categoryFilters.append(makeFolderCard(category, () => {
+          const protectedRoot = getProtectedAncestor(category);
+          if (protectedRoot) openProtectedCategory(protectedRoot);
+          else renderCategory(category);
+        }));
       }
 
       grid.replaceChildren();
@@ -208,10 +246,26 @@ async function loadVideos() {
           });
           const result = await response.json();
           if (!response.ok || !result.success) throw new Error(result.error || "PIN incorrect.");
-          const videos = Array.isArray(result.videos) ? result.videos : [];
-          sessionStorage.setItem("zeno_protected_category_" + category.id, JSON.stringify(videos));
-          for (const video of videos) sessionStorage.setItem("zeno_protected_video_" + video.id, JSON.stringify(video));
-          closeModal(); renderCategory(category, videos);
+          const access = {
+            rootCategoryId: category.id,
+            categories: Array.isArray(result.categories) ? result.categories : [category],
+            videos: Array.isArray(result.videos) ? result.videos : []
+          };
+          const visibleAccessIds = new Set(access.categories
+            .filter(item => item.is_published || access.videos.some(video => video.category_id === item.id))
+            .map(item => item.id));
+          for (const item of access.categories) {
+            if (!visibleAccessIds.has(item.id)) continue;
+            let parentId = item.parent_id, guard = 0;
+            while (parentId && guard++ < access.categories.length) {
+              visibleAccessIds.add(parentId);
+              parentId = access.categories.find(candidate => candidate.id === parentId)?.parent_id || null;
+            }
+          }
+          access.categories = access.categories.filter(item => visibleAccessIds.has(item.id));
+          sessionStorage.setItem("zeno_protected_category_" + category.id, JSON.stringify(access));
+          for (const video of access.videos) sessionStorage.setItem("zeno_protected_video_" + video.id, JSON.stringify(video));
+          closeModal(); renderCategory(category, access);
         } catch (e) { error.textContent = e.message || "Impossible de vérifier le PIN."; input.value = ""; input.focus(); }
         finally { busy = false; submit.disabled = false; status.textContent = ""; }
       }
@@ -221,7 +275,7 @@ async function loadVideos() {
       overlay.append(dialog); document.body.append(overlay); input.focus();
     }
 
-    function renderCategory(category, protectedVideos = null) {
+    function renderCategory(category, access = null) {
       categoryFilters.replaceChildren();
       categoryFilters.hidden = false;
       const navigation = document.createElement("div");
@@ -229,18 +283,32 @@ async function loadVideos() {
       const back = document.createElement("button");
       back.type = "button";
       back.className = "btn alt category-back";
-      back.textContent = "← Retour à la bibliothèque";
-      back.addEventListener("click", renderHome);
+      const parent = category.parent_id ? publicCategories.find(item => item.id === category.parent_id) : null;
+      back.textContent = parent ? "← Retour à " + parent.name : "← Retour à la bibliothèque";
+      back.addEventListener("click", () => parent ? renderCategory(parent, access) : renderHome());
       const heading = document.createElement("h2");
       heading.textContent = category.name;
       navigation.append(back, heading);
       categoryFilters.append(navigation);
 
       grid.replaceChildren();
-      const visibleVideos = protectedVideos || categoryVideos.filter(video => video.category_id === category.id);
-      count.textContent = visibleVideos.length + (visibleVideos.length > 1 ? " vidéos" : " vidéo");
-      empty.hidden = visibleVideos.length !== 0;
-      empty.textContent = "Aucune vidéo dans cette catégorie pour le moment.";
+      const categorySource = access?.categories || publicCategories;
+      const children = getCategoryChildren(category.id, categorySource);
+      const visibleVideos = (access?.videos || categoryVideos).filter(video => video.category_id === category.id);
+      count.textContent = (children.length + visibleVideos.length) + " élément(s)";
+      empty.hidden = children.length + visibleVideos.length !== 0;
+      empty.textContent = "Aucun dossier ni vidéo dans cette catégorie pour le moment.";
+
+      for (const child of children) {
+        grid.append(makeFolderCard(child, () => {
+          if (access) renderCategory(child, access);
+          else {
+            const protectedRoot = getProtectedAncestor(child);
+            if (protectedRoot) openProtectedCategory(protectedRoot);
+            else renderCategory(child);
+          }
+        }, Boolean(access)));
+      }
       for (const video of visibleVideos) {
         const url = "watch.html?v=10&id=" + encodeURIComponent(video.id);
         makeCard(video.title, video.description, video.thumbnail_url, url, "DISPONIBLE", video);
@@ -250,7 +318,8 @@ async function loadVideos() {
     const requestedCategoryId = new URLSearchParams(location.search).get("category");
     const requestedCategory = publicCategories.find(category => category.id === requestedCategoryId);
     if (requestedCategory) {
-      if (requestedCategory.is_pin_protected) openProtectedCategory(requestedCategory);
+      const protectedRoot = getProtectedAncestor(requestedCategory);
+      if (protectedRoot) openProtectedCategory(protectedRoot);
       else renderCategory(requestedCategory);
     } else renderHome();
   } catch (error) {
