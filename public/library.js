@@ -50,12 +50,13 @@ async function loadVideos() {
     }
     const publicCategories = categories.filter(category => directlyVisible.has(category.id));
     const getProtectedAncestor = category => {
-      let current = category, guard = 0;
+      let current = category, protectedCategory = null, guard = 0;
       while (current && guard++ < categories.length) {
-        if (current.is_pin_protected) return current;
+        if (current.is_pin_protected) protectedCategory = current;
         current = categories.find(item => item.id === current.parent_id);
       }
-      return null;
+      // Le dossier protégé le plus haut dans l'arborescence déverrouille toute sa branche.
+      return protectedCategory;
     };
     const getCategoryChildren = (parentId, source = publicCategories) =>
       source.filter(item => (item.parent_id || null) === (parentId || null))
