@@ -1429,7 +1429,7 @@ async function prepareMuxDownload(video, button) {
 
 async function loadAdminCategories() {
   const { data, error } = await db.from("video_categories")
-    .select("id,name,sort_order,created_at,cover_url,cover_provider,cover_cloudinary_public_id,cover_imagekit_file_id,is_published,is_hidden,is_pin_protected")
+    .select("id,name,parent_id,sort_order,created_at,cover_url,cover_provider,cover_cloudinary_public_id,cover_imagekit_file_id,is_published,is_hidden,is_pin_protected")
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });
   if (error) {
@@ -1437,8 +1437,108 @@ async function loadAdminCategories() {
     return;
   }
   categoriesCache = data || [];
+  const parentSelect = document.getElementById("category-parent-id");
+  if (parentSelect) {
+    const selectedParent = parentSelect.value;
+    parentSelect.replaceChildren();
+    const root = document.createElement("option"); root.value = ""; root.textContent = "Bibliothèque principale"; parentSelect.append(root);
+    for (const category of getOrderedCategoryTree()) {
+      const option = document.createElement("option"); option.value = category.id;
+      option.textContent = getCategoryPath(category); parentSelect.append(option);
+    }
+    parentSelect.value = selectedParent;
+  }
   updateVideoCategorySelect();
   renderCategoryManager();
+}
+
+function getCategoryDescendantIds(categoryId) {
+  const found = new Set();
+  const queue = [categoryId];
+  while (queue.length) {
+    const parentId = queue.shift();
+    for (const child of categoriesCache.filter(item => item.parent_id === parentId)) {
+      if (!found.has(child.id)) { found.add(child.id); queue.push(child.id); }
+    }
+  }
+  return found;
+}
+
+function getCategoryDepth(category) {
+  let depth = 0, parentId = category.parent_id, guard = 0;
+  while (parentId && guard++ < categoriesCache.length) {
+    const parent = categoriesCache.find(item => item.id === parentId);
+    if (!parent) break;
+    depth++;
+    parentId = parent.parent_id;
+  }
+  return depth;
+}
+
+function getCategoryPath(category) {
+  const names = [category.name];
+  let parentId = category.parent_id, guard = 0;
+  while (parentId && guard++ < categoriesCache.length) {
+    const parent = categoriesCache.find(item => item.id === parentId);
+    if (!parent) break;
+    names.unshift(parent.name);
+    parentId = parent.parent_id;
+  }
+  return names.join(" / ");
+}
+
+function getOrderedCategoryTree() {
+  const result = [], visited = new Set();
+  const appendChildren = parentId => {
+    const children = categoriesCache
+      .filter(item => (item.parent_id || null) === (parentId || null))
+      .sort((a,b) => (Number(a.sort_order)||0) - (Number(b.sort_order)||0) || a.name.localeCompare(b.name,"fr"));
+    for (const item of children) {
+      if (visited.has(item.id)) continue;
+      visited.add(item.id); result.push(item); appendChildren(item.id);
+    }
+  };
+  appendChildren(null);
+  for (const item of categoriesCache) if (!visited.has(item.id)) result.push(item);
+  return result;
+}
+
+async function saveCategoryParent(category, parentId, button) {
+  const descendants = getCategoryDescendantIds(category.id);
+  if (parentId === category.id || (parentId && descendants.has(parentId))) {
+    showMessage(categoryMessage, "Déplacement impossible : un dossier ne peut pas être placé dans lui-même ou dans l'un de ses descendants.");
+    return;
+  }
+  button.disabled = true;
+  try {
+    const siblings = categoriesCache.filter(item => (item.parent_id || null) === (parentId || null) && item.id !== category.id);
+    const nextOrder = siblings.length ? Math.max(...siblings.map(item => Number(item.sort_order)||0)) + 10 : 10;
+    const { error } = await db.from("video_categories").update({ parent_id: parentId || null, sort_order: nextOrder }).eq("id", category.id);
+    if (error) throw error;
+    showMessage(categoryMessage, "« " + category.name + " » a été déplacé dans « " + (categoriesCache.find(item => item.id === parentId)?.name || "la bibliothèque") + " ».");
+    await loadAdminCategories();
+  } catch (error) {
+    showMessage(categoryMessage, "Impossible de déplacer le dossier : " + error.message);
+    button.disabled = false;
+  }
+}
+
+async function saveCategoryOrder(category, direction, button) {
+  const siblings = categoriesCache
+    .filter(item => (item.parent_id || null) === (category.parent_id || null))
+    .sort((a,b) => (Number(a.sort_order)||0) - (Number(b.sort_order)||0));
+  const index = siblings.findIndex(item => item.id === category.id);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= siblings.length) return;
+  [siblings[index], siblings[target]] = [siblings[target], siblings[index]];
+  button.disabled = true;
+  const results = await Promise.all(siblings.map((item,i) =>
+    db.from("video_categories").update({ sort_order: (i + 1) * 10 }).eq("id", item.id)
+  ));
+  const failed = results.find(item => item.error);
+  if (failed) showMessage(categoryMessage, "Impossible d'enregistrer l'ordre : " + failed.error.message);
+  else showMessage(categoryMessage, "Ordre des dossiers mis à jour.");
+  await loadAdminCategories();
 }
 
 function updateVideoCategorySelect() {
@@ -1449,10 +1549,10 @@ function updateVideoCategorySelect() {
   none.value = "";
   none.textContent = "Aucune catégorie";
   categorySelect.append(none);
-  for (const category of categoriesCache) {
+  for (const category of getOrderedCategoryTree()) {
     const option = document.createElement("option");
     option.value = category.id;
-    option.textContent = category.name;
+    option.textContent = "　".repeat(getCategoryDepth(category)) + category.name;
     categorySelect.append(option);
   }
   categorySelect.value = selected;
@@ -1468,7 +1568,7 @@ function renderCategoryManager() {
     categoryList.append(empty);
     return;
   }
-  for (const category of categoriesCache) {
+  for (const category of getOrderedCategoryTree()) {
     const videosInCategory = adminVideosCache.filter(video => video.category_id === category.id && !video.announcement_id);
     const card = document.createElement("article");
     card.className = "admin-video category-admin-card";
@@ -1505,7 +1605,12 @@ function renderCategoryManager() {
     coverControls.append(coverFile, coverProvider, saveCover);
 
     const count = document.createElement("p");
-    count.textContent = videosInCategory.length + (videosInCategory.length > 1 ? " vidéo(s) classée(s)" : " vidéo classée");
+    const childCount = categoriesCache.filter(item => item.parent_id === category.id).length;
+    count.textContent = videosInCategory.length + (videosInCategory.length > 1 ? " vidéo(s) classée(s)" : " vidéo classée") +
+      (childCount ? " · " + childCount + " sous-dossier(s)" : "");
+    const hierarchy = document.createElement("p");
+    hierarchy.className = "cover-help";
+    hierarchy.textContent = getCategoryPath(category);
     // Un dossier est effectivement publié s'il est marqué publié OU si au moins
     // une de ses vidéos indépendantes est publiée individuellement.
     const isCategoryEffectivelyPublished = Boolean(category.is_published) ||
@@ -1557,6 +1662,47 @@ function renderCategoryManager() {
       loadAdminVideos();
       document.getElementById("admin-video-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
+    const moveControls = document.createElement("div");
+    moveControls.className = "category-video-controls";
+    const parentSelect = document.createElement("select");
+    parentSelect.setAttribute("aria-label", "Déplacer " + category.name + " dans un autre dossier");
+    const rootOption = document.createElement("option");
+    rootOption.value = "";
+    rootOption.textContent = "Bibliothèque principale";
+    parentSelect.append(rootOption);
+    const forbidden = getCategoryDescendantIds(category.id);
+    for (const possibleParent of getOrderedCategoryTree()) {
+      if (possibleParent.id === category.id || forbidden.has(possibleParent.id)) continue;
+      const option = document.createElement("option");
+      option.value = possibleParent.id;
+      option.textContent = getCategoryPath(possibleParent);
+      parentSelect.append(option);
+    }
+    parentSelect.value = category.parent_id || "";
+    const moveCategoryButton = document.createElement("button");
+    moveCategoryButton.type = "button";
+    moveCategoryButton.className = "alt";
+    moveCategoryButton.textContent = "Déplacer le dossier";
+    moveCategoryButton.addEventListener("click", () => {
+      if ((parentSelect.value || "") === (category.parent_id || "")) {
+        showMessage(categoryMessage, "Ce dossier se trouve déjà à cet emplacement.");
+        return;
+      }
+      if (!confirm("Déplacer « " + category.name + " » vers « " + (categoriesCache.find(item => item.id === parentSelect.value)?.name || "la bibliothèque principale") + " » ?")) return;
+      saveCategoryParent(category, parentSelect.value, moveCategoryButton);
+    });
+    const orderUp = document.createElement("button");
+    orderUp.type = "button"; orderUp.className = "alt"; orderUp.textContent = "↑ Monter";
+    const siblingsForOrder = categoriesCache.filter(item => (item.parent_id || null) === (category.parent_id || null)).sort((a,b) => (Number(a.sort_order)||0)-(Number(b.sort_order)||0));
+    const categoryIndex = siblingsForOrder.findIndex(item => item.id === category.id);
+    orderUp.disabled = categoryIndex <= 0;
+    orderUp.addEventListener("click", () => saveCategoryOrder(category, -1, orderUp));
+    const orderDown = document.createElement("button");
+    orderDown.type = "button"; orderDown.className = "alt"; orderDown.textContent = "↓ Descendre";
+    orderDown.disabled = categoryIndex < 0 || categoryIndex >= siblingsForOrder.length - 1;
+    orderDown.addEventListener("click", () => saveCategoryOrder(category, 1, orderDown));
+    moveControls.append(parentSelect, moveCategoryButton, orderUp, orderDown);
+
     const actions = document.createElement("div");
     actions.className = "admin-actions";
 
@@ -1665,7 +1811,7 @@ function renderCategoryManager() {
       pinControls.append(removePin);
     }
     actions.append(openFolder, publishCategory, rename, empty, remove, permanentRemove);
-    card.append(name, coverPreview, coverControls, count, pinControls, actions);
+    card.append(name, hierarchy, coverPreview, coverControls, count, moveControls, pinControls, actions);
     categoryList.append(card);
   }
 }
@@ -1699,15 +1845,18 @@ categoryForm?.addEventListener("submit", async event => {
   event.preventDefault();
   const name = categoryNameInput.value.trim();
   if (!name) { showMessage(categoryMessage, "Indique un nom pour cette catégorie."); return; }
+  const parentSelect = document.getElementById("category-parent-id");
+  const parentId = parentSelect?.value || null;
   const submit = categoryForm.querySelector('button[type="submit"]');
   submit.disabled = true;
   try {
     const { data, error } = await db.from("video_categories")
-      .insert({ name })
-      .select("id,name,sort_order,created_at,cover_url,cover_provider,cover_cloudinary_public_id,cover_imagekit_file_id,is_published,is_hidden")
+      .insert({ name, parent_id: parentId })
+      .select("id,name,parent_id,sort_order,created_at,cover_url,cover_provider,cover_cloudinary_public_id,cover_imagekit_file_id,is_published,is_hidden")
       .single();
     if (error) throw new Error(error.code === "23505" ? "Une catégorie porte déjà ce nom." : error.message);
     categoryNameInput.value = "";
+    if (parentSelect) parentSelect.value = "";
     showMessage(categoryMessage, "Catégorie « " + data.name + " » créée.");
     if (categoryCoverFileInput?.files?.[0]) {
       try {
