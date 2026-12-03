@@ -1614,7 +1614,7 @@ function getCategoryPath(category) {
     names.unshift(parent.name);
     parentId = parent.parent_id;
   }
-  return names.join(" / ");
+  return names.join(" › ");
 }
 
 function getOrderedCategoryTree() {
@@ -1682,7 +1682,7 @@ function updateVideoCategorySelect() {
   for (const category of getOrderedCategoryTree()) {
     const option = document.createElement("option");
     option.value = category.id;
-    option.textContent = "　".repeat(getCategoryDepth(category)) + category.name;
+    option.textContent = getCategoryPath(category);
     categorySelect.append(option);
   }
   categorySelect.value = selected;
@@ -2220,7 +2220,7 @@ async function loadAdminVideos() {
 
     const categoryLabel = document.createElement("p");
     const videoCategory = categoriesCache.find(category => category.id === video.category_id);
-    categoryLabel.textContent = video.announcement_id ? "Annonce liée · conservée hors des catégories" : "Catégorie : " + (videoCategory?.name || "Aucune catégorie");
+    categoryLabel.textContent = video.announcement_id ? "Annonce liée · conservée hors des catégories" : "Catégorie : " + (videoCategory ? getCategoryPath(videoCategory) : "Aucune catégorie");
     const categoryControls = document.createElement("div");
     categoryControls.className = "category-video-controls";
     if (!video.announcement_id) {
@@ -2233,7 +2233,7 @@ async function loadAdminVideos() {
     for (const category of categoriesCache) {
       const option = document.createElement("option");
       option.value = category.id;
-      option.textContent = category.name;
+      option.textContent = getCategoryPath(category);
       categoryMoveSelect.append(option);
     }
     categoryMoveSelect.value = video.category_id || "";
