@@ -5,14 +5,42 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Administration — Zeno Video</title>
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=28">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mux/upchunk@3" defer></script>
   <script src="admin.js?v=78" defer></script>
+  <script src="zeno-enhancements.js?v=4" defer></script>
 </head>
 <body>
-  <header>
-    <a class="brand" href="index.html"><b>Z</b> ZENO VIDEO</a>
+  <header class="site-header">
+    <a class="brand" href="index.html"><b>Z</b><span class="zeno-santa-peek" aria-hidden="true">
+            <svg viewBox="0 0 100 116" focusable="false">
+              <g class="zeno-santa-figure">
+                <path d="M31 66 Q50 57 69 66 L78 111 H22 Z" fill="#c91f35" stroke="#8e1428" stroke-width="2.5"/>
+                <path d="M31 72 Q50 80 69 72" fill="none" stroke="#fff4e9" stroke-width="6" stroke-linecap="round"/>
+                <path d="M43 76 L50 87 L57 76" fill="#fff4e9"/>
+                <g class="zeno-santa-arm zeno-santa-arm-left">
+                  <path d="M34 68 Q22 59 12 49" fill="none" stroke="#8e1428" stroke-width="12" stroke-linecap="round"/>
+                  <path d="M34 68 Q22 59 12 49" fill="none" stroke="#c91f35" stroke-width="8" stroke-linecap="round"/>
+                  <path d="M13 49 Q4 43 7 36 Q12 32 18 38 L23 45 Q22 53 13 49Z" fill="#fff4e9" stroke="#d9c8bd" stroke-width="1.5"/>
+                </g>
+                <g class="zeno-santa-arm zeno-santa-arm-right">
+                  <path d="M66 68 Q78 59 88 49" fill="none" stroke="#8e1428" stroke-width="12" stroke-linecap="round"/>
+                  <path d="M66 68 Q78 59 88 49" fill="none" stroke="#c91f35" stroke-width="8" stroke-linecap="round"/>
+                  <path d="M87 49 Q96 43 93 36 Q88 32 82 38 L77 45 Q78 53 87 49Z" fill="#fff4e9" stroke="#d9c8bd" stroke-width="1.5"/>
+                </g>
+                <circle cx="50" cy="29" r="20" fill="#f5c6a7" stroke="#d99a78" stroke-width="1.8"/>
+                <path d="M30 31 Q29 12 47 9 Q64 7 70 27 Q60 19 49 20 Q38 20 30 31Z" fill="#c91f35" stroke="#8e1428" stroke-width="1.8"/>
+                <path d="M29 28 Q49 22 71 28 L70 34 Q50 29 30 35Z" fill="#fff4e9" stroke="#d9c8bd" stroke-width="1.4"/>
+                <circle cx="69" cy="20" r="6" fill="#fff4e9" stroke="#d9c8bd" stroke-width="1.2"/>
+                <circle cx="43" cy="30" r="2" fill="#35202a"/><circle cx="57" cy="30" r="2" fill="#35202a"/>
+                <path d="M44 38 Q50 43 56 38" fill="none" stroke="#8e1428" stroke-width="2" stroke-linecap="round"/>
+                <path d="M32 40 Q26 48 32 57 Q38 66 50 65 Q62 66 68 57 Q74 48 68 40 Q62 48 56 46 Q50 43 44 46 Q38 48 32 40Z" fill="#fff7ee" stroke="#e4d8cf" stroke-width="1.5"/>
+                <path d="M42 43 Q50 48 58 43 Q56 53 50 53 Q44 53 42 43Z" fill="#fff"/>
+                <path d="M40 57 Q50 61 60 57" fill="none" stroke="#e4d8cf" stroke-width="1.2"/>
+              </g>
+            </svg>
+          </span> ZENO VIDEO</a>
     <span>ADMINISTRATION</span>
   </header>
   <main class="admin-main">
