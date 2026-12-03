@@ -624,40 +624,66 @@ footer { padding: 24px 18px; border-top: 1px solid rgba(237,75,183,.25); color: 
 .contact-social-link.whatsapp .contact-social-icon{color:#25d366}
 .contact-social-link.reddit .contact-social-icon{color:#ff4500}
 
-/* Petit Père Noël : il sort puis se cache derrière le logo rond */
+/* Petit Père Noël : entièrement masqué dans le Z, puis apparition en diagonale.
+   Le Z reste immobile au premier plan ; la mascotte est plus petite que son cercle. */
 .site-header .brand { position: relative; isolation: isolate; }
 .site-header .brand > b { position: relative; z-index: 2; }
 .site-header .zeno-santa-peek {
-  position: absolute; z-index: 1; left: -3px; top: -39px; width: 70px; height: 82px;
-  opacity: 0; pointer-events: none;
-  transform: translate(0, 34px) rotate(-15deg) scale(.72);
-  transform-origin: 50% 88%;
+  position: absolute;
+  z-index: 1;
+  left: 4px;
+  top: 1px;
+  width: 30px;
+  height: 35px;
+  opacity: 1;
+  pointer-events: none;
+  transform: translate(0, 0) rotate(0deg) scale(.9);
+  transform-origin: 50% 50%;
 }
 .site-header .zeno-santa-peek svg {
-  display: block; width: 100%; height: 100%; overflow: visible;
-  filter: drop-shadow(0 2px 3px rgba(0,0,0,.35));
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,.3));
 }
-.site-header .zeno-santa-peek .zeno-santa-figure { transform-box: fill-box; transform-origin: 50% 100%; }
-.site-header .zeno-santa-arm { transform-box: view-box; }
+.site-header .zeno-santa-arm {
+  transform-box: view-box;
+}
 .site-header .zeno-santa-arm-left { transform-origin: 34px 68px; }
 .site-header .zeno-santa-arm-right { transform-origin: 66px 68px; }
-.zeno-christmas .site-header .zeno-santa-peek { animation: zeno-santa-peek 6.2s ease-in-out infinite; }
-.zeno-christmas .site-header .zeno-santa-arm-left { animation: zeno-santa-welcome-left 6.2s ease-in-out infinite; }
-.zeno-christmas .site-header .zeno-santa-arm-right { animation: zeno-santa-welcome-right 6.2s ease-in-out infinite; }
-@keyframes zeno-santa-peek {
-  0%, 10% { opacity: 0; transform: translate(0, 34px) rotate(-15deg) scale(.72); }
-  25% { opacity: 1; transform: translate(9px, 12px) rotate(-7deg) scale(.88); }
-  37%, 65% { opacity: 1; transform: translate(23px, -2px) rotate(4deg) scale(1); }
-  76% { opacity: 1; transform: translate(13px, 11px) rotate(-8deg) scale(.9); }
-  89%, 100% { opacity: 0; transform: translate(0, 34px) rotate(-15deg) scale(.72); }
+
+.zeno-christmas .site-header .zeno-santa-peek {
+  animation: zeno-santa-storyboard-peek 6s linear infinite;
 }
-@keyframes zeno-santa-welcome-left {
-  0%, 18%, 76%, 100% { transform: rotate(0deg); }
-  32%, 65% { transform: rotate(-10deg); }
+.zeno-christmas .site-header .zeno-santa-arm-left {
+  animation: zeno-santa-storyboard-arm-left 6s linear infinite;
 }
-@keyframes zeno-santa-welcome-right {
-  0%, 18%, 76%, 100% { transform: rotate(0deg); }
-  32%, 65% { transform: rotate(10deg); }
+.zeno-christmas .site-header .zeno-santa-arm-right {
+  animation: zeno-santa-storyboard-arm-right 6s linear infinite;
+}
+
+/* Caché longtemps, surgit rapidement, salue, puis rentre doucement. */
+@keyframes zeno-santa-storyboard-peek {
+  0%, 34% {
+    transform: translate(0, 0) rotate(0deg) scale(.9);
+    animation-timing-function: linear;
+  }
+  40%, 68% {
+    transform: translate(17px, -24px) rotate(8deg) scale(1.08);
+    animation-timing-function: cubic-bezier(.35, 0, .2, 1);
+  }
+  92%, 100% {
+    transform: translate(0, 0) rotate(0deg) scale(.9);
+  }
+}
+@keyframes zeno-santa-storyboard-arm-left {
+  0%, 34%, 92%, 100% { transform: rotate(28deg); }
+  40%, 68% { transform: rotate(-8deg); }
+}
+@keyframes zeno-santa-storyboard-arm-right {
+  0%, 34%, 92%, 100% { transform: rotate(-28deg); }
+  40%, 68% { transform: rotate(8deg); }
 }
 @media (prefers-reduced-motion: reduce) {
   .zeno-christmas .site-header .zeno-santa-peek,
@@ -665,46 +691,4 @@ footer { padding: 24px 18px; border-top: 1px solid rgba(237,75,183,.25); color: 
     animation: none;
     opacity: 0;
   }
-}
-
-
-/* Mouvement final validé sur le storyboard : le Père Noël joue à cache-cache
-   derrière le Z rond. Le badge reste immobile et au premier plan. */
-.site-header .brand { position: relative; isolation: isolate; }
-.site-header .brand > b { position: relative; z-index: 2; }
-.site-header .zeno-santa-peek {
-  left: -8px;
-  top: -42px;
-  width: 64px;
-  height: 74px;
-  transform: translate(-1px, 38px) rotate(-15deg) scale(.74);
-  transform-origin: 50% 88%;
-}
-.zeno-christmas .site-header .zeno-santa-peek {
-  animation: zeno-santa-storyboard-peek 6s cubic-bezier(.4,0,.2,1) infinite;
-}
-.zeno-christmas .site-header .zeno-santa-arm-left {
-  animation: zeno-santa-storyboard-arm-left 6s ease-in-out infinite;
-}
-.zeno-christmas .site-header .zeno-santa-arm-right {
-  animation: zeno-santa-storyboard-arm-right 6s ease-in-out infinite;
-}
-@keyframes zeno-santa-storyboard-peek {
-  0%, 12% { opacity: 0; transform: translate(-1px, 38px) rotate(-15deg) scale(.74); }
-  24% { opacity: 1; transform: translate(4px, 15px) rotate(-9deg) scale(.82); }
-  38%, 68% { opacity: 1; transform: translate(12px, -3px) rotate(5deg) scale(.94); }
-  80% { opacity: 1; transform: translate(5px, 12px) rotate(-8deg) scale(.84); }
-  92%, 100% { opacity: 0; transform: translate(-1px, 38px) rotate(-15deg) scale(.74); }
-}
-@keyframes zeno-santa-storyboard-arm-left {
-  0%, 12%, 80%, 100% { transform: rotate(25deg); }
-  38%, 68% { transform: rotate(-8deg); }
-}
-@keyframes zeno-santa-storyboard-arm-right {
-  0%, 12%, 80%, 100% { transform: rotate(-25deg); }
-  38%, 68% { transform: rotate(8deg); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .zeno-christmas .site-header .zeno-santa-peek,
-  .zeno-christmas .site-header .zeno-santa-arm { animation: none; opacity: 0; }
 }
