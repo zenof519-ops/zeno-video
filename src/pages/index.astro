@@ -58,13 +58,13 @@ const pageDescription = 'Regarde gratuitement des vidéos d’anime sur Zeno Vid
         <div class="section-title"><h2>Mes vidéos et annonces</h2><span id="video-count"></span></div>
         <div id="category-filters" class="category-filters category-folder-grid" aria-label="Dossiers de catégories de la vidéothèque"></div>
         <div id="video-grid" class="grid"></div>
-        <p id="empty-message" hidden>Aucune vidéo pour le moment.</p>
+        <p id="empty-message" hidden>Chargement de la bibliothèque…</p>
       </section>
     </main>
     <footer>ZENO VIDEO · Un lecteur, tes vidéos, tes liens. · <a href={`${base}contact/`}>Contact</a></footer>
     <script is:inline src={`${base}videos.js`} defer></script>
     <script is:inline src={`${base}library-menu.js?v=3`} defer></script>
-    <script is:inline src={`${base}library.js?v=37`} defer></script>
+    <script is:inline src={`${base}library.js?v=38`} defer></script>
 <script is:inline>
       (() => {
         const toggle = document.getElementById('site-menu-toggle');
