@@ -2,7 +2,7 @@
   const search = document.getElementById("zeno-global-search");
   const results = document.getElementById("zeno-search-results");
   const clear = document.getElementById("zeno-search-clear");
-  const normalize = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("fr").trim();
+  const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr").trim();
   let index = null;
 
   function setIndex(data) { index = data; if (search?.value.trim()) render(search.value); }
@@ -86,7 +86,7 @@
     if(!link || !/télécharger|download/i.test(link.textContent||"")) return;
     const url = link.href;
     if(!url || url.startsWith("javascript:")) return;
-    const title = document.querySelector("h1")?.textContent?.trim() || document.querySelector(".card h3")?.textContent?.trim() || "Vidéo";
+    const title = link.dataset.videoTitle || document.querySelector("h1")?.textContent?.trim() || document.querySelector(".card h3")?.textContent?.trim() || "Vidéo";
     const items=readHistory();
     items.unshift({id:Date.now()+"-"+Math.random().toString(36).slice(2,8),title,url,startedAt:new Date().toISOString(),status:"requested"});
     saveHistory(items);
