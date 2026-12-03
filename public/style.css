@@ -570,3 +570,20 @@ footer { padding: 24px 18px; border-top: 1px solid rgba(237,75,183,.25); color: 
 .category-pin-controls label{display:grid;gap:6px;font-size:13px;color:#d6c8ed}
 .category-pin-controls input{width:100%;min-width:0;padding:10px;border:1px solid #665080;border-radius:9px;background:#100d1b;color:#fff}
 @media(max-width:600px){.category-pin-controls{grid-template-columns:1fr}.category-pin-controls button{width:100%}}
+
+
+/* Outil de recadrage commun aux couvertures */
+.cover-crop-modal{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(4,3,12,.88);backdrop-filter:blur(8px)}
+.cover-crop-dialog{width:min(760px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:20px;border:1px solid rgba(85,217,242,.48);border-radius:18px;background:linear-gradient(145deg,#211535,#100d1d);box-shadow:0 24px 80px rgba(0,0,0,.55)}
+.cover-crop-dialog h2{margin:0 0 8px;color:var(--zeno-gold)}
+.cover-crop-dialog>p{margin:0 0 14px;color:#c8bdd3;font-size:13px;line-height:1.5}
+.cover-crop-viewport{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;touch-action:none;border:1px solid rgba(255,255,255,.45);border-radius:12px;background:#05040a;cursor:grab}
+.cover-crop-viewport:active{cursor:grabbing}
+.cover-crop-viewport img{position:absolute;max-width:none;max-height:none;user-select:none;pointer-events:none}
+.cover-crop-guide{position:absolute;inset:0;pointer-events:none;border:1px solid rgba(255,255,255,.72)}
+.cover-crop-guide:before,.cover-crop-guide:after{content:"";position:absolute;inset:0 33.333%;border-left:1px solid rgba(255,255,255,.25);border-right:1px solid rgba(255,255,255,.25)}
+.cover-crop-guide:after{inset:33.333% 0;border:0;border-top:1px solid rgba(255,255,255,.25);border-bottom:1px solid rgba(255,255,255,.25)}
+.cover-crop-zoom-label{display:block;margin:15px 0 5px;color:#eee5f4;font-size:13px}
+#cover-crop-zoom{display:block;width:100%;accent-color:var(--zeno-cyan)}
+.cover-crop-actions{justify-content:flex-end;margin-top:12px}
+@media(max-width:520px){.cover-crop-modal{padding:8px}.cover-crop-dialog{padding:14px}.cover-crop-actions{display:grid;grid-template-columns:1fr 1fr}.cover-crop-actions button{margin:0}}
