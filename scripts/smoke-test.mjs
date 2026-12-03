@@ -27,7 +27,7 @@ const announcementAdmin = read('announcement-admin.html');
 const announcementViewer = read('announcement.html');
 const sitemapSource = readFileSync('public/sitemap.xml', 'utf8');
 const sitemapGenerator = readFileSync('scripts/generate-sitemap.mjs', 'utf8');
-const browserScripts = ['videos.js', 'library-menu.js', 'library.js', 'admin.js', 'watch.js', 'announcement-admin.js', 'announcement-viewer.js', 'posthog.js'];
+const browserScripts = ['videos.js', 'library-menu.js', 'library.js', 'admin.js', 'watch.js', 'announcement-admin.js', 'announcement-viewer.js', 'posthog.js', 'zeno-enhancements.js', 'downloads.js'];
 const checks = [
   ['Configuration : préfixe GitHub Pages conservé', astroConfig.includes("base: '/zeno-video'")],
   ['Accueil : contenu Zeno Video généré', home.includes('ZENO VIDEO') && home.includes('Bienvenue dans')],
