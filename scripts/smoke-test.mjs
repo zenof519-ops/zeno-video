@@ -196,7 +196,7 @@ for (const file of browserScripts) {
 }
 
 // Les fichiers racine et public sont des copies miroir maintenues ensemble.
-const mirroredFiles = ['admin.html', 'admin.js', 'watch.html', 'watch.js', 'library.js', 'library-menu.js', 'style.css', 'videos.js', 'announcement-admin.html', 'announcement-admin.js', 'announcement.html', 'announcement-viewer.js', 'zeno-enhancements.js'];
+const mirroredFiles = ['admin.html', 'admin.js', 'watch.html', 'watch.js', 'library.js', 'library-menu.js', 'style.css', 'videos.js', 'announcement-admin.html', 'announcement-admin.js', 'announcement.html', 'announcement-viewer.js', 'zeno-enhancements.js', 'downloads.html', 'downloads.js'];
 const mirrorsMatch = mirroredFiles.every((file) =>
   readFileSync(file, 'utf8') === readFileSync(join('public', file), 'utf8')
 );
