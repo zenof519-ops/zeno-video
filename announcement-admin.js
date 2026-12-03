@@ -43,6 +43,74 @@ let editingId = null;
 let editingItem = null;
 let currentCover = null;
 let coverObjectUrl = null;
+
+let croppedCoverFile = null;
+const recropCoverButton = document.getElementById("recrop-cover-current");
+const cropModal = document.getElementById("cover-crop-modal");
+const cropViewport = document.getElementById("cover-crop-viewport");
+const cropImage = document.getElementById("cover-crop-image");
+const cropZoom = document.getElementById("cover-crop-zoom");
+const cropTitle = document.getElementById("cover-crop-title");
+const cropApply = document.getElementById("cover-crop-apply");
+const cropCancel = document.getElementById("cover-crop-cancel");
+let cropState = null, cropResolve = null;
+function selectedCoverFile(){return croppedCoverFile||coverInput.files?.[0]||null;}
+function clampCrop(){
+  if(!cropState)return;const s=cropState,w=s.image.naturalWidth*s.scale,h=s.image.naturalHeight*s.scale;
+  s.left=w<=s.vw?(s.vw-w)/2:Math.min(0,Math.max(s.vw-w,s.left));
+  s.top=h<=s.vh?(s.vh-h)/2:Math.min(0,Math.max(s.vh-h,s.top));
+  cropImage.style.width=w+"px";cropImage.style.height=h+"px";cropImage.style.left=s.left+"px";cropImage.style.top=s.top+"px";
+}
+function finishCrop(file){cropModal.classList.add("admin-hidden");cropImage.onload=null;cropImage.onerror=null;cropImage.removeAttribute("src");cropState=null;const done=cropResolve;cropResolve=null;done?.(file);}
+function openCrop(source,name){
+  return new Promise(resolve=>{
+    if(cropResolve)cropResolve(null);cropResolve=resolve;cropTitle.textContent="Recadrer : "+name;cropModal.classList.remove("admin-hidden");cropZoom.value="1";
+    cropImage.onload=()=>{
+      const vw=Math.max(1,cropViewport.getBoundingClientRect().width),vh=vw*9/16;
+      cropViewport.style.height=vh+"px";const scale=Math.max(vw/cropImage.naturalWidth,vh/cropImage.naturalHeight);
+      cropState={image:cropImage,vw,vh,base:scale,scale,left:(vw-cropImage.naturalWidth*scale)/2,top:(vh-cropImage.naturalHeight*scale)/2,drag:false,x:0,y:0};clampCrop();
+    };
+    cropImage.onerror=()=>finishCrop(null);if(/^https?:/i.test(source))cropImage.crossOrigin="anonymous";else cropImage.removeAttribute("crossorigin");cropImage.src=source;
+  });
+}
+cropZoom.addEventListener("input",()=>{
+  if(!cropState)return;const s=cropState,next=s.base*Number(cropZoom.value||1),ratio=next/s.scale;
+  s.left=s.vw/2-(s.vw/2-s.left)*ratio;s.top=s.vh/2-(s.vh/2-s.top)*ratio;s.scale=next;clampCrop();
+});
+cropViewport.addEventListener("pointerdown",e=>{if(!cropState)return;cropState.drag=true;cropState.x=e.clientX;cropState.y=e.clientY;cropViewport.setPointerCapture(e.pointerId);});
+cropViewport.addEventListener("pointermove",e=>{if(!cropState?.drag)return;const s=cropState;s.left+=e.clientX-s.x;s.top+=e.clientY-s.y;s.x=e.clientX;s.y=e.clientY;clampCrop();});
+for(const name of ["pointerup","pointercancel","lostpointercapture"])cropViewport.addEventListener(name,()=>{if(cropState)cropState.drag=false;});
+cropCancel.addEventListener("click",()=>finishCrop(null));
+cropModal.addEventListener("click",e=>{if(e.target===cropModal)finishCrop(null);});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!cropModal.classList.contains("admin-hidden"))finishCrop(null);});
+cropApply.addEventListener("click",()=>{
+  if(!cropState)return;const s=cropState,canvas=document.createElement("canvas");canvas.width=1600;canvas.height=900;const ctx=canvas.getContext("2d");
+  const sx=Math.max(0,-s.left/s.scale),sy=Math.max(0,-s.top/s.scale),sw=Math.min(s.image.naturalWidth-sx,s.vw/s.scale),sh=Math.min(s.image.naturalHeight-sy,s.vh/s.scale);
+  try{ctx.drawImage(s.image,sx,sy,sw,sh,0,0,1600,900);canvas.toBlob(blob=>{if(!blob){show(message,"Impossible de créer l'image recadrée.");finishCrop(null);return;}finishCrop(new File([blob],"zeno-announcement-cover.webp",{type:blob.type||"image/webp",lastModified:Date.now()}));},"image/webp",.92);}
+  catch(error){show(message,"Cette couverture ne peut pas être recadrée depuis son hébergeur. Téléverse à nouveau l'image originale.");console.warn(error);finishCrop(null);}
+});
+async function cropNewCover(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const cropped=await openCrop(url,file.name);
+    if(!cropped){coverInput.value="";croppedCoverFile=null;return;}
+    croppedCoverFile=cropped;if(coverObjectUrl)URL.revokeObjectURL(coverObjectUrl);
+    coverObjectUrl=URL.createObjectURL(cropped);coverPreview.src=coverObjectUrl;coverPreview.classList.remove("admin-hidden");
+  }finally{URL.revokeObjectURL(url);}
+}
+document.addEventListener("change",async event=>{
+  if(event.target!==coverInput)return;event.preventDefault();event.stopImmediatePropagation();
+  const file=coverInput.files?.[0];if(!file)return;
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){coverInput.value="";show(message,"Choisis une image PNG, JPG ou WebP.");return;}
+  if(coverProviderSelect.value==="imagekit"&&file.size>25*1024*1024){coverInput.value="";show(message,"ImageKit Free accepte les images jusqu’à 25 Mo. Choisis une image plus légère ou Cloudinary.");return;}
+  await cropNewCover(file);
+},true);
+recropCoverButton.addEventListener("click",async()=>{
+  if(!currentCover)return;const cropped=await openCrop(currentCover,"couverture actuelle de l'annonce");if(!cropped)return;
+  croppedCoverFile=cropped;if(coverObjectUrl)URL.revokeObjectURL(coverObjectUrl);
+  coverObjectUrl=URL.createObjectURL(cropped);coverPreview.src=coverObjectUrl;coverPreview.classList.remove("admin-hidden");
+});
+
 let deepStorageStatus = {checked:false,available:false,message:"Vérification de l’accès API DeepStorage…"};
 
 function show(element,text){if(element)element.textContent=text;}
@@ -653,7 +721,8 @@ function normalizeHttpsSource(value,label){
 }
 
 function resetForm(){
-  form.reset();r2File.value="";editingId=null;editingItem=null;currentCover=null;
+  form.reset();r2File.value="";editingId=null;editingItem=null;currentCover=null;croppedCoverFile=null;
+  recropCoverButton.disabled=true;
   if(coverObjectUrl)URL.revokeObjectURL(coverObjectUrl);coverObjectUrl=null;
   coverPreview.removeAttribute("src");coverPreview.classList.add("admin-hidden");
   saveButton.textContent="Publier l’annonce";document.getElementById("cancel-button").classList.add("admin-hidden");
@@ -682,6 +751,7 @@ async function loadAnnouncements(){
     const edit=document.createElement("button");edit.textContent="Modifier";
     edit.addEventListener("click",()=>{
       editingId=item.id;editingItem=item;currentCover=item.cover_url||null;
+      recropCoverButton.disabled=!currentCover;
       document.getElementById("title").value=item.title||"";
       document.getElementById("description").value=item.description||"";
       document.getElementById("scheduled").value=item.scheduled_for?new Date(item.scheduled_for).toISOString().slice(0,16):"";
@@ -1040,7 +1110,7 @@ form.addEventListener("submit",async event=>{
   const title=document.getElementById("title").value.trim();
   const description=document.getElementById("description").value.trim();
   const dateValue=document.getElementById("scheduled").value;
-  const type=mediaType.value,provider=providerSelect.value,coverFile=coverInput.files[0];
+  const type=mediaType.value,provider=providerSelect.value,coverFile=selectedCoverFile();
   if(!title){show(message,"Ajoute un titre.");return;}
   if(!coverFile&&!currentCover){show(message,"Ajoute une couverture à cette annonce.");return;}
   const cloudFile=cloudinaryFile.files[0],deepFile=deepStorageFile.files[0],muxSelectedFile=muxFile.files[0];
