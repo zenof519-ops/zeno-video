@@ -623,3 +623,25 @@ footer { padding: 24px 18px; border-top: 1px solid rgba(237,75,183,.25); color: 
 .contact-social-link.facebook .contact-social-icon{color:#1877f2}
 .contact-social-link.whatsapp .contact-social-icon{color:#25d366}
 .contact-social-link.reddit .contact-social-icon{color:#ff4500}
+
+/* Père Noël : apparition en diagonale derrière le logo rond (accueil uniquement) */
+.site-header .brand { position: relative; isolation: isolate; }
+.site-header .brand > b { z-index: 2; }
+.site-header .zeno-santa-peek {
+  position: absolute; z-index: 1; left: 17px; top: -43px; width: 91px; height: 105px;
+  opacity: 0; pointer-events: none; transform: translate(-13px, 49px) rotate(-13deg) scale(.72);
+  transform-origin: 25% 80%;
+}
+.site-header .zeno-santa-peek svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 5px rgba(0,0,0,.4)); }
+.site-header .zeno-santa-peek .zeno-santa-figure { transform-box: fill-box; transform-origin: 50% 100%; }
+.zeno-christmas .site-header .zeno-santa-peek { animation: zeno-santa-peek-right 6.4s ease-in-out infinite; }
+@keyframes zeno-santa-peek-right {
+  0%, 9% { opacity: 0; transform: translate(-13px, 49px) rotate(-13deg) scale(.72); }
+  23% { opacity: 1; transform: translate(8px, 15px) rotate(5deg) scale(.88); }
+  34%, 65% { opacity: 1; transform: translate(25px, -3px) rotate(0deg) scale(1); }
+  76% { opacity: 1; transform: translate(35px, -18px) rotate(9deg) scale(.9); }
+  89%, 100% { opacity: 0; transform: translate(-13px, 49px) rotate(-13deg) scale(.72); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zeno-christmas .site-header .zeno-santa-peek { animation: none; opacity: 0; }
+}
