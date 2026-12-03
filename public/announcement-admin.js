@@ -96,7 +96,6 @@ async function cropNewCover(file){
     if(!cropped){coverInput.value="";croppedCoverFile=null;return;}
     croppedCoverFile=cropped;if(coverObjectUrl)URL.revokeObjectURL(coverObjectUrl);
     coverObjectUrl=URL.createObjectURL(cropped);coverPreview.src=coverObjectUrl;coverPreview.classList.remove("admin-hidden");
-    recropCoverButton.disabled=false;
   }finally{URL.revokeObjectURL(url);}
 }
 document.addEventListener("change",async event=>{
