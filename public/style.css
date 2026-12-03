@@ -670,7 +670,7 @@ footer { padding: 24px 18px; border-top: 1px solid rgba(237,75,183,.25); color: 
     animation-timing-function: linear;
   }
   40%, 68% {
-    transform: translate(17px, -24px) rotate(8deg) scale(1.08);
+    transform: translate(17px, -8px) rotate(8deg) scale(1.08);
     animation-timing-function: cubic-bezier(.35, 0, .2, 1);
   }
   92%, 100% {
