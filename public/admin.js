@@ -176,7 +176,6 @@ async function cropSelectedCover(input,file,caption) {
       if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);
       previewObjectUrl=URL.createObjectURL(cropped);coverPreviewImage.src=previewObjectUrl;
       coverPreviewCaption.textContent=caption;coverPreview.classList.remove("admin-hidden");
-      if(recropCurrentCoverButton)recropCurrentCoverButton.disabled=false;
     } else if(input===announcementCoverInput){
       announcementCoverPreview.src=URL.createObjectURL(cropped);announcementCoverPreview.classList.remove("admin-hidden");
     } else if(input===categoryCoverFileInput) showMessage(categoryMessage,"Couverture recadrée. Elle sera envoyée avec la création du dossier.");
@@ -1987,6 +1986,7 @@ async function saveCategoryCover(category, fileInput, providerSelect, button) {
     const { error } = await db.from("video_categories").update(coverData).eq("id", category.id);
     if (error) throw new Error("Image envoyée, mais l'enregistrement Supabase a échoué : " + error.message);
     croppedCoverFiles.delete(fileInput);
+    fileInput.value = "";
     showMessage(categoryMessage, "Couverture de « " + category.name + " » enregistrée.");
     await loadAdminCategories();
   } catch (error) { showMessage(categoryMessage, "Erreur : " + error.message); }
