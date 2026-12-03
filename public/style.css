@@ -645,3 +645,13 @@ footer { padding: 24px 18px; border-top: 1px solid rgba(237,75,183,.25); color: 
 @media (prefers-reduced-motion: reduce) {
   .zeno-christmas .site-header .zeno-santa-peek { animation: none; opacity: 0; }
 }
+.site-header .zeno-santa-arm { transform-box: view-box; }
+.site-header .zeno-santa-arm-left { transform-origin: 38px 58px; }
+.site-header .zeno-santa-arm-right { transform-origin: 74px 58px; }
+.zeno-christmas .site-header .zeno-santa-arm-left { animation: zeno-santa-wave-left 6.4s ease-in-out infinite; }
+.zeno-christmas .site-header .zeno-santa-arm-right { animation: zeno-santa-wave-right 6.4s ease-in-out infinite; }
+@keyframes zeno-santa-wave-left { 0%, 20%, 76%, 100% { transform: rotate(0deg); } 32%, 65% { transform: rotate(48deg); } }
+@keyframes zeno-santa-wave-right { 0%, 20%, 76%, 100% { transform: rotate(0deg); } 32%, 65% { transform: rotate(-48deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .zeno-christmas .site-header .zeno-santa-arm { animation: none; }
+}
