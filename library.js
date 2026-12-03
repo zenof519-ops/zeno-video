@@ -37,6 +37,8 @@ async function loadVideos() {
     const regularVideos = videos.filter(video => !video.announcement_id || !announcementIds.has(video.announcement_id));
     const categoryVideos = regularVideos;
     const publicCategories = categories;
+    window.ZenoSearchData = { categories: publicCategories, videos: categoryVideos, announcements };
+    window.dispatchEvent(new CustomEvent('zeno:search-index-ready', { detail: window.ZenoSearchData }));
     const getProtectedAncestor = category => {
       let current = category, protectedCategory = null, guard = 0;
       while (current && guard++ < categories.length) {
@@ -56,6 +58,8 @@ async function loadVideos() {
       const download = document.createElement("a");
       download.className = "btn alt";
       download.textContent = "Télécharger";
+      download.dataset.videoId = video.id;
+      download.dataset.videoTitle = video.title || "Vidéo";
       const provider = String(video.provider || "cloudinary").toLowerCase();
       if (provider === "cloudinary" && video.cloudinary_public_id) {
         const publicId = video.cloudinary_public_id.split("/").map(encodeURIComponent).join("/");

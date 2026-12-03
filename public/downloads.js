@@ -1,0 +1,8 @@
+(() => {
+ const key="zeno_download_history_v1", list=document.getElementById("downloads-list");
+ const read=()=>{try{return JSON.parse(localStorage.getItem(key)||"[]")}catch{return[]}};
+ const render=()=>{list.replaceChildren();const items=read();if(!items.length){const p=document.createElement("p");p.className="zeno-search-empty";p.textContent="Aucun téléchargement lancé depuis cet appareil.";list.append(p);return;}
+ for(const item of items){const row=document.createElement("article");row.className="download-row";const info=document.createElement("div");const title=document.createElement("strong");title.textContent=item.title||"Vidéo";const meta=document.createElement("small");meta.textContent="Lancé le "+new Date(item.startedAt).toLocaleString("fr-FR")+" · État final géré par le navigateur";info.append(title,meta);const actions=document.createElement("div");actions.className="download-actions";const retry=document.createElement("a");retry.className="btn";retry.href=item.url;retry.textContent="Relancer";retry.addEventListener("click",()=>{item.startedAt=new Date().toISOString();localStorage.setItem(key,JSON.stringify(read().map(x=>x.id===item.id?item:x)));});const remove=document.createElement("button");remove.className="btn alt";remove.textContent="Retirer";remove.addEventListener("click",()=>{localStorage.setItem(key,JSON.stringify(read().filter(x=>x.id!==item.id)));render();});actions.append(retry,remove);row.append(info,actions);list.append(row);}
+ };
+ document.getElementById("clear-downloads").addEventListener("click",()=>{localStorage.removeItem(key);render();});render();
+})();

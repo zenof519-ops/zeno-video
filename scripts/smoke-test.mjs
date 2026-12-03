@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
 const root = 'dist';
-const required = ['index.html','admin.html','watch.html','announcement-admin.html','announcement-admin.js','announcement.html','announcement-viewer.js','style.css','library.js','videos.js','admin.js','watch.js','posthog.js','posthog-config.js','library-menu.js'];
+const required = ['index.html','admin.html','watch.html','announcement-admin.html','announcement-admin.js','announcement.html','announcement-viewer.js','style.css','library.js','videos.js','admin.js','watch.js','posthog.js','posthog-config.js','library-menu.js','zeno-enhancements.js','downloads.html','downloads.js'];
 const missing = required.filter((file) => !existsSync(join(root, file)));
 if (missing.length) {
   const files = existsSync(root) ? readdirSync(root, { recursive: true }).map(String) : [];
@@ -27,16 +27,20 @@ const announcementAdmin = read('announcement-admin.html');
 const announcementViewer = read('announcement.html');
 const sitemapSource = readFileSync('public/sitemap.xml', 'utf8');
 const sitemapGenerator = readFileSync('scripts/generate-sitemap.mjs', 'utf8');
-const browserScripts = ['videos.js', 'library-menu.js', 'library.js', 'admin.js', 'watch.js', 'announcement-admin.js', 'announcement-viewer.js', 'posthog.js'];
+const browserScripts = ['videos.js', 'library-menu.js', 'library.js', 'admin.js', 'watch.js', 'announcement-admin.js', 'announcement-viewer.js', 'posthog.js', 'zeno-enhancements.js', 'downloads.js'];
 const checks = [
   ['Configuration : préfixe GitHub Pages conservé', astroConfig.includes("base: '/zeno-video'")],
   ['Accueil : contenu Zeno Video généré', home.includes('ZENO VIDEO') && home.includes('Bienvenue dans')],
   ['Accueil : zone de galerie générée', home.includes('video-grid') && home.includes('video-count')],
+  ['Recherche globale : barre d’accueil, résultats et index public', home.includes('zeno-global-search') && home.includes('zeno-search-results') && read('zeno-enhancements.js').includes('zeno:search-index-ready') && read('library.js').includes('ZenoSearchData')],
+  ['Téléchargements : espace local sans compte et avertissement sur les limites du navigateur', existsSync(join(root,'downloads.html')) && existsSync(join(root,'downloads.js')) && read('downloads.js').includes('zeno_download_history_v1') && read('downloads.html').includes('ne peut pas lire la liste réelle')],
+  ['FAQ et pied de page : liens de navigation, réseaux et copyright dynamique', home.includes('id="faq"') && home.includes('footer-socials') && home.includes('zeno-copyright-year')],
+  ['Habillage Noël : activation limitée au mois de décembre', read('zeno-enhancements.js').includes('now.getMonth() === 11') && read('style.css').includes('.zeno-christmas')],
   ['Menu public : bibliothèque dépliable avec recherche et liste dynamique des catégories', home.includes('library-menu-toggle') && home.includes('library-menu-search') && home.includes('library-menu-categories') && home.includes('library-menu.js?v=3')],
   ['Menu public : les catégories ouvrent directement leur dossier par identifiant URL', read('library.js').includes('new URLSearchParams(location.search).get("category")') && read('library-menu.js').includes('searchParams.set("category", category.id)')],
   ['Menu public : les catégories visibles sont transmises depuis la galerie avec leurs ancêtres', read('library.js').includes('/rpc/get_public_video_categories') && read('library.js').includes('window.ZenoLibraryMenu?.setCategories(publicCategories)') && read('library-menu.js').includes('/rpc/get_public_video_categories') && read('library-menu.js').includes('categories.filter(category => !category.parent_id)')],
   ['Pages publiques : index.html racine contient les conteneurs des dossiers et des vidéos', rootHome.includes('id="category-filters"') && rootHome.includes('id="video-grid"') && rootHome.includes('id="empty-message"')],
-  ['Pages publiques : index.html racine charge la version actuelle du script de bibliothèque', rootHome.includes('library.js?v=38')],
+  ['Pages publiques : index.html racine charge la version actuelle du script de bibliothèque', rootHome.includes('library.js?v=39')],
   ['Contact : page publique générée et reliée depuis l’accueil', (existsSync(join(root, 'contact/index.html')) || existsSync(join(root, 'contact.html'))) && rootHome.includes('href="contact/"')],
   ['Contact : menu des catégories et recherche chargés', readFileSync('src/pages/contact.astro', 'utf8').includes('library-menu-search') && readFileSync('src/pages/contact.astro', 'utf8').includes('library-menu.js?v=3')],
   ['Contact : les sept réseaux sociaux et WhatsApp utilisent les liens fournis', ['tiktok.com/@zeno.force87','x.com/ZenoForc7','instagram.com/zeno.force','facebook.com/profile.php?id=61596919143045','wa.me/22947835320','discord.gg/MRXcGsd4','reddit.com/u/AquilasUrbain'].every(link => readFileSync('src/pages/contact.astro', 'utf8').includes(link))],
