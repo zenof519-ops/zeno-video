@@ -54,17 +54,41 @@ const pageDescription = 'Regarde gratuitement des vidéos d’anime sur Zeno Vid
       <p class="eyebrow">LA GALERIE VIDÉO</p>
       <h1>Bienvenue dans<br /><em>ma vidéothèque.</em></h1>
       <p class="intro">Regarde tes vidéos d’anime gratuitement sur Zeno Video, sans compte et sans publicité. Retrouve notamment le remake Dragon Ball Super : Beerus et les nouveaux épisodes.</p>
+      <section class="global-search" aria-label="Recherche globale">
+        <label for="zeno-global-search">Rechercher dans toute la bibliothèque</label>
+        <div class="global-search-field"><span aria-hidden="true">⌕</span><input id="zeno-global-search" type="search" placeholder="Un animé, un dossier, un sous-dossier, un épisode…" autocomplete="off"><button id="zeno-search-clear" type="button" aria-label="Effacer la recherche">×</button></div>
+        <div id="zeno-search-results" class="zeno-search-results" aria-live="polite" hidden></div>
+      </section>
       <section id="videos">
         <div class="section-title"><h2>Mes vidéos et annonces</h2><span id="video-count"></span></div>
         <div id="category-filters" class="category-filters category-folder-grid" aria-label="Dossiers de catégories de la vidéothèque"></div>
         <div id="video-grid" class="grid"></div>
         <p id="empty-message" hidden>Chargement de la bibliothèque…</p>
       </section>
+      <section class="faq-section" id="faq" aria-labelledby="faq-title">
+        <p class="eyebrow">CENTRE D’AIDE</p><h2 id="faq-title">Questions fréquentes</h2>
+        <details><summary>Comment regarder une vidéo ?</summary><p>Ouvre un dossier, choisis ton sous-dossier si nécessaire, puis appuie sur « Regarder ».</p></details>
+        <details><summary>Faut-il créer un compte ?</summary><p>Non. Les contenus publics sont accessibles sans inscription.</p></details>
+        <details><summary>Comment télécharger une vidéo ?</summary><p>Utilise le bouton « Télécharger » lorsqu’il est disponible. Le transfert est ensuite géré par ton navigateur.</p></details>
+        <details><summary>Où retrouver mes téléchargements ?</summary><p>Ouvre « Mes téléchargements » dans le pied de page. L’historique est enregistré sur cet appareil et ne remplace pas la liste des téléchargements de ton navigateur.</p></details>
+        <details><summary>Pourquoi un dossier demande-t-il un code PIN ?</summary><p>Certains dossiers sont protégés. Le code est nécessaire pour accéder à leur contenu.</p></details>
+        <details><summary>Comment contacter Zeno Video ?</summary><p>Retrouve nos moyens de contact sur la <a href={base + 'contact/'}>page Contact</a>.</p></details>
+      </section>
     </main>
-    <footer>ZENO VIDEO · Un lecteur, tes vidéos, tes liens. · <a href={`${base}contact/`}>Contact</a></footer>
+    <footer class="site-footer">
+      <div class="footer-brand"><a class="brand" href={base}><b>Z</b> ZENO VIDEO</a><p>Ton univers vidéo, simplement.</p></div>
+      <nav class="footer-nav" aria-label="Navigation de pied de page"><a href={base}>Accueil</a><a href={base + '#videos'}>Bibliothèque</a><a href={base + '#faq'}>FAQ</a><a href={base + 'downloads.html'}>Mes téléchargements</a><a href={base + 'contact/'}>Contact</a></nav>
+      <div class="footer-socials" aria-label="Réseaux sociaux">
+        <a href="https://www.instagram.com/zeno.force?fqnt=ZnA2MzJwb2FkbmY5" target="_blank" rel="noopener noreferrer" aria-label="Instagram">◎</a>
+        <a href="https://www.facebook.com/profile.php?id=61596919143045" target="_blank" rel="noopener noreferrer" aria-label="Facebook">f</a>
+        <a href="https://discord.gg/MRXcGsd4" target="_blank" rel="noopener noreferrer" aria-label="Discord">◉</a>
+      </div>
+      <p class="footer-legal">© <span id="zeno-copyright-year">2026</span> ZENO VIDEO. Tous droits réservés.</p>
+    </footer>
     <script is:inline src={`${base}videos.js`} defer></script>
     <script is:inline src={`${base}library-menu.js?v=3`} defer></script>
-    <script is:inline src={`${base}library.js?v=38`} defer></script>
+    <script is:inline src={`${base}library.js?v=39`} defer></script>
+    <script is:inline src={`${base}zeno-enhancements.js?v=1`} defer></script>
 <script is:inline>
       (() => {
         const toggle = document.getElementById('site-menu-toggle');
