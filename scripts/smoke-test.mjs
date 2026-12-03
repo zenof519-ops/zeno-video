@@ -216,6 +216,7 @@ if (leakedSecretNames.length) {
 }
 checks.push(['Sécurité : aucun nom de secret serveur dans les scripts publics', leakedSecretNames.length === 0]);
 
+checks.push(['Noël : animation storyboard du Père Noël, sortie diagonale, accueil bras ouverts puis repli derrière le logo immobile', read('style.css').includes('@keyframes zeno-santa-storyboard-peek') && read('style.css').includes('zeno-santa-storyboard-arm-left') && read('style.css').includes('zeno-santa-storyboard-arm-right') && read('style.css').includes('z-index: 2') && read('style.css').includes('prefers-reduced-motion: reduce')]);
 let failed = false;
 for (const [label, passed] of checks) {
   console.log((passed ? '✓ ' : '✗ ') + label);
