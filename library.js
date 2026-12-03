@@ -157,7 +157,8 @@ async function loadVideos() {
     function renderHome() {
       categoryFilters.replaceChildren();
       categoryFilters.hidden = false;
-      for (const category of getCategoryChildren(null)) {
+      const rootCategories = getCategoryChildren(null);
+      for (const category of rootCategories) {
         categoryFilters.append(makeFolderCard(category, () => {
           const protectedRoot = getProtectedAncestor(category);
           if (protectedRoot) openProtectedCategory(protectedRoot);
@@ -167,10 +168,10 @@ async function loadVideos() {
 
       grid.replaceChildren();
       const uncategorizedVideos = categoryVideos.filter(video => !video.category_id);
-      const total = announcements.length + uncategorizedVideos.length;
+      const total = rootCategories.length + announcements.length + uncategorizedVideos.length;
       count.textContent = total + (total > 1 ? " éléments" : " élément");
       empty.hidden = total !== 0;
-      empty.textContent = "Aucune annonce ni vidéo sans catégorie pour le moment.";
+      empty.textContent = "Aucun dossier, aucune annonce ni vidéo disponible pour le moment.";
       const byAnnouncement = new Map(linkedVideos.map(video => [video.announcement_id, video]));
       for (const announcement of announcements) {
         const linked = byAnnouncement.get(announcement.id);
