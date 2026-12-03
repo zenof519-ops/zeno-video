@@ -85,6 +85,128 @@ let r2Status = { available: false, message: "Service R2 en attente de configurat
 let videoFormat = "mp4";
 let currentThumbnailUrl = null;
 let previewObjectUrl = null;
+
+const croppedCoverFiles = new WeakMap();
+const coverCropModal = document.getElementById("cover-crop-modal");
+const coverCropViewport = document.getElementById("cover-crop-viewport");
+const coverCropImage = document.getElementById("cover-crop-image");
+const coverCropZoom = document.getElementById("cover-crop-zoom");
+const coverCropTitle = document.getElementById("cover-crop-title");
+const coverCropCancel = document.getElementById("cover-crop-cancel");
+const coverCropApply = document.getElementById("cover-crop-apply");
+const recropCurrentCoverButton = document.getElementById("recrop-current-cover");
+const announcementRecropButton = document.getElementById("announcement-recrop-cover");
+let coverCropState = null;
+let coverCropResolver = null;
+function getCroppedCoverFile(input) { return input ? (croppedCoverFiles.get(input) || input.files?.[0] || null) : null; }
+function clampCoverCropPosition() {
+  if (!coverCropState) return;
+  const s = coverCropState, width = s.image.naturalWidth * s.scale, height = s.image.naturalHeight * s.scale;
+  s.left = width <= s.viewportWidth ? (s.viewportWidth - width) / 2 : Math.min(0, Math.max(s.viewportWidth - width, s.left));
+  s.top = height <= s.viewportHeight ? (s.viewportHeight - height) / 2 : Math.min(0, Math.max(s.viewportHeight - height, s.top));
+  coverCropImage.style.width = width + "px"; coverCropImage.style.height = height + "px";
+  coverCropImage.style.left = s.left + "px"; coverCropImage.style.top = s.top + "px";
+}
+function openCoverCropper(source, filename = "zeno-cover") {
+  return new Promise(resolve => {
+    if (!coverCropModal || !coverCropViewport || !coverCropImage) { resolve(null); return; }
+    if (coverCropResolver) coverCropResolver(null);
+    coverCropResolver = resolve; coverCropTitle.textContent = "Recadrer : " + filename;
+    coverCropModal.classList.remove("admin-hidden"); coverCropZoom.value = "1"; coverCropState = null;
+    coverCropImage.onload = () => {
+      const bounds = coverCropViewport.getBoundingClientRect(), vw = Math.max(1, bounds.width), vh = vw * 9 / 16;
+      coverCropViewport.style.height = vh + "px";
+      const scale = Math.max(vw / coverCropImage.naturalWidth, vh / coverCropImage.naturalHeight);
+      coverCropState = { image: coverCropImage, viewportWidth:vw, viewportHeight:vh, baseScale:scale, scale,
+        left:(vw-coverCropImage.naturalWidth*scale)/2, top:(vh-coverCropImage.naturalHeight*scale)/2,
+        dragging:false, pointerX:0, pointerY:0 };
+      clampCoverCropPosition();
+    };
+    coverCropImage.onerror = () => finishCoverCropper(null);
+    if (/^https?:/i.test(source)) coverCropImage.crossOrigin = "anonymous"; else coverCropImage.removeAttribute("crossorigin");
+    coverCropImage.src = source;
+  });
+}
+function finishCoverCropper(result) {
+  coverCropModal?.classList.add("admin-hidden");
+  if (coverCropImage) { coverCropImage.onload=null; coverCropImage.onerror=null; coverCropImage.removeAttribute("src"); }
+  coverCropState=null; const resolve=coverCropResolver; coverCropResolver=null; resolve?.(result);
+}
+function closeCoverCropper() { finishCoverCropper(null); }
+coverCropZoom?.addEventListener("input", () => {
+  if (!coverCropState) return;
+  const s=coverCropState, next=s.baseScale*Number(coverCropZoom.value||1), ratio=next/s.scale;
+  s.left=s.viewportWidth/2-(s.viewportWidth/2-s.left)*ratio;
+  s.top=s.viewportHeight/2-(s.viewportHeight/2-s.top)*ratio; s.scale=next; clampCoverCropPosition();
+});
+coverCropViewport?.addEventListener("pointerdown", e => {
+  if(!coverCropState)return; coverCropState.dragging=true; coverCropState.pointerX=e.clientX; coverCropState.pointerY=e.clientY;
+  coverCropViewport.setPointerCapture(e.pointerId);
+});
+coverCropViewport?.addEventListener("pointermove", e => {
+  if(!coverCropState?.dragging)return; const s=coverCropState;
+  s.left+=e.clientX-s.pointerX; s.top+=e.clientY-s.pointerY; s.pointerX=e.clientX; s.pointerY=e.clientY; clampCoverCropPosition();
+});
+for(const name of ["pointerup","pointercancel","lostpointercapture"]) coverCropViewport?.addEventListener(name,()=>{if(coverCropState)coverCropState.dragging=false;});
+coverCropCancel?.addEventListener("click",closeCoverCropper);
+coverCropModal?.addEventListener("click",e=>{if(e.target===coverCropModal)closeCoverCropper();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&coverCropModal&&!coverCropModal.classList.contains("admin-hidden"))closeCoverCropper();});
+coverCropApply?.addEventListener("click",()=>{
+  if(!coverCropState)return; const s=coverCropState, canvas=document.createElement("canvas"); canvas.width=1600; canvas.height=900;
+  const ctx=canvas.getContext("2d"); if(!ctx){showMessage(videoMessage,"Le recadrage n'est pas disponible sur ce navigateur.");closeCoverCropper();return;}
+  const sx=Math.max(0,-s.left/s.scale), sy=Math.max(0,-s.top/s.scale);
+  const sw=Math.min(s.image.naturalWidth-sx,s.viewportWidth/s.scale), sh=Math.min(s.image.naturalHeight-sy,s.viewportHeight/s.scale);
+  try {
+    ctx.drawImage(s.image,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
+    canvas.toBlob(blob=>{if(!blob){showMessage(videoMessage,"Impossible de créer l'image recadrée.");closeCoverCropper();return;}
+      finishCoverCropper(new File([blob],"zeno-cover.webp",{type:blob.type||"image/webp",lastModified:Date.now()}));
+    },"image/webp",0.92);
+  } catch(error) {
+    showMessage(videoMessage,"Cette couverture ne peut pas être recadrée depuis son hébergeur. Téléverse à nouveau l'image originale.");
+    console.warn("Zeno cover crop failed:",error);closeCoverCropper();
+  }
+});
+async function cropSelectedCover(input,file,caption) {
+  const localUrl=URL.createObjectURL(file);
+  try {
+    const cropped=await openCoverCropper(localUrl,file.name);
+    if(!cropped){input.value="";croppedCoverFiles.delete(input);return;}
+    croppedCoverFiles.set(input,cropped);
+    if(input===coverFileInput){
+      if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);
+      previewObjectUrl=URL.createObjectURL(cropped);coverPreviewImage.src=previewObjectUrl;
+      coverPreviewCaption.textContent=caption;coverPreview.classList.remove("admin-hidden");
+      if(recropCurrentCoverButton)recropCurrentCoverButton.disabled=false;
+    } else if(input===announcementCoverInput){
+      announcementCoverPreview.src=URL.createObjectURL(cropped);announcementCoverPreview.classList.remove("admin-hidden");
+    } else if(input===categoryCoverFileInput) showMessage(categoryMessage,"Couverture recadrée. Elle sera envoyée avec la création du dossier.");
+    else showMessage(categoryMessage,"Couverture recadrée. Appuie sur « Enregistrer la couverture » pour l'appliquer.");
+  } finally { URL.revokeObjectURL(localUrl); }
+}
+document.addEventListener("change",async event=>{
+  const input=event.target;
+  if(!(input instanceof HTMLInputElement)||input.type!=="file")return;
+  const isCover=input===coverFileInput||input===categoryCoverFileInput||input===announcementCoverInput||input.classList.contains("category-cover-file");
+  if(!isCover)return;
+  event.preventDefault();event.stopImmediatePropagation();const file=input.files?.[0];if(!file)return;
+  const message=input===announcementCoverInput?announcementMessage:(input===categoryCoverFileInput||input.classList.contains("category-cover-file"))?categoryMessage:videoMessage;
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){input.value="";showMessage(message,"Format d'image non accepté. Choisis un fichier PNG, JPG ou WebP.");return;}
+  const provider=input===coverFileInput?coverProviderSelect.value:input===announcementCoverInput?announcementCoverProvider.value:
+    input===categoryCoverFileInput?categoryCoverProviderSelect.value:input.closest(".category-cover-controls")?.querySelector("select")?.value||"imagekit";
+  if(provider==="imagekit"&&file.size>25*1024*1024){input.value="";showMessage(message,"ImageKit Free accepte les images jusqu'à 25 Mo. Choisis une image plus légère ou utilise Cloudinary.");return;}
+  await cropSelectedCover(input,file,"Couverture recadrée — aperçu du rendu public");
+},true);
+recropCurrentCoverButton?.addEventListener("click",async()=>{
+  if(!currentThumbnailUrl)return;const cropped=await openCoverCropper(currentThumbnailUrl,"couverture actuelle de la vidéo");if(!cropped)return;
+  croppedCoverFiles.set(coverFileInput,cropped);if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);
+  previewObjectUrl=URL.createObjectURL(cropped);coverPreviewImage.src=previewObjectUrl;
+  coverPreviewCaption.textContent="Couverture actuelle recadrée — le nouveau cadrage sera enregistré avec la vidéo";coverPreview.classList.remove("admin-hidden");
+});
+announcementRecropButton?.addEventListener("click",async()=>{
+  if(!currentAnnouncementCover)return;const cropped=await openCoverCropper(currentAnnouncementCover,"couverture actuelle de l'annonce");if(!cropped)return;
+  croppedCoverFiles.set(announcementCoverInput,cropped);announcementCoverPreview.src=URL.createObjectURL(cropped);announcementCoverPreview.classList.remove("admin-hidden");
+});
+
 const muxDownloadsPreparing = new Set();
 
 function showMessage(element, message) {
@@ -843,6 +965,7 @@ oneDriveChatGPTButton.addEventListener("click", async () => {
 });
 
 function clearCoverPreview() {
+  if (recropCurrentCoverButton) recropCurrentCoverButton.disabled = true;
   if (previewObjectUrl) {
     URL.revokeObjectURL(previewObjectUrl);
     previewObjectUrl = null;
@@ -861,6 +984,7 @@ coverProviderSelect?.addEventListener("change", updateCoverProviderHelp);
 updateCoverProviderHelp();
 
 function displayCoverPreview(source, caption) {
+  if (recropCurrentCoverButton) recropCurrentCoverButton.disabled = !currentThumbnailUrl;
   if (previewObjectUrl) {
     URL.revokeObjectURL(previewObjectUrl);
     previewObjectUrl = null;
@@ -903,6 +1027,7 @@ coverFileInput.addEventListener("change", () => {
 
 removeCoverButton.addEventListener("click", () => {
   coverFileInput.value = "";
+  croppedCoverFiles.delete(coverFileInput);
   currentThumbnailUrl = null;
   clearCoverPreview();
 });
@@ -993,6 +1118,7 @@ async function loadAdminAnnouncements() {
     edit.addEventListener("click", () => {
       editingAnnouncementId = item.id;
       currentAnnouncementCover = item.cover_url || null;
+      if (announcementRecropButton) announcementRecropButton.disabled = !currentAnnouncementCover;
       document.getElementById("announcement-title").value = item.title || "";
       document.getElementById("announcement-description").value = item.description || "";
       document.getElementById("announcement-scheduled").value = item.scheduled_for ? new Date(item.scheduled_for).toISOString().slice(0, 16) : "";
@@ -1029,7 +1155,7 @@ announcementForm.addEventListener("submit", async event => {
   const title = document.getElementById("announcement-title").value.trim();
   const description = document.getElementById("announcement-description").value.trim();
   const dateValue = document.getElementById("announcement-scheduled").value;
-  const file = announcementCoverInput.files[0];
+  const file = getCroppedCoverFile(announcementCoverInput);
   if (!title || (!file && !currentAnnouncementCover)) { announcementMessage.textContent = "Ajoute un titre et une couverture."; return; }
   const button = document.getElementById("announcement-save"); button.disabled = true;
   try {
@@ -1047,6 +1173,8 @@ announcementForm.addEventListener("submit", async event => {
     if (result.error) throw result.error;
     announcementForm.reset(); editingAnnouncementId = null; currentAnnouncementCover = null;
     announcementCoverPreview.removeAttribute("src"); announcementCoverPreview.classList.add("admin-hidden");
+    croppedCoverFiles.delete(announcementCoverInput);
+    if (announcementRecropButton) announcementRecropButton.disabled = true;
     document.getElementById("announcement-save").textContent = "Créer l'annonce";
     document.getElementById("announcement-cancel").classList.add("admin-hidden");
     announcementMessage.textContent = "Annonce enregistrée avec succès."; await loadAdminAnnouncements();
@@ -1056,6 +1184,8 @@ announcementForm.addEventListener("submit", async event => {
 
 document.getElementById("announcement-cancel").addEventListener("click", () => {
   announcementForm.reset(); editingAnnouncementId = null; currentAnnouncementCover = null;
+  croppedCoverFiles.delete(announcementCoverInput);
+  if (announcementRecropButton) announcementRecropButton.disabled = true;
   announcementCoverPreview.removeAttribute("src"); announcementCoverPreview.classList.add("admin-hidden");
   document.getElementById("announcement-save").textContent = "Créer l'annonce";
   document.getElementById("announcement-cancel").classList.add("admin-hidden");
@@ -1078,6 +1208,7 @@ function resetVideoForm() {
   editingVideo = null;
   videoFormat = "mp4";
   currentThumbnailUrl = null;
+  croppedCoverFiles.delete(coverFileInput);
   announcementSelect.value = "";
   clearCoverPreview();
 
@@ -1591,6 +1722,7 @@ function renderCategoryManager() {
     coverControls.className = "category-cover-controls";
     const coverFile = document.createElement("input");
     coverFile.type = "file";
+    coverFile.className = "category-cover-file";
     coverFile.accept = "image/jpeg,image/png,image/webp";
     coverFile.setAttribute("aria-label", "Choisir une couverture pour " + category.name);
     const coverProvider = document.createElement("select");
@@ -1602,6 +1734,20 @@ function renderCategoryManager() {
     saveCover.className = "alt";
     saveCover.textContent = category.cover_url ? "Changer la couverture" : "Ajouter une couverture";
     saveCover.addEventListener("click", () => saveCategoryCover(category, coverFile, coverProvider, saveCover));
+    if (category.cover_url) {
+      const recropCover = document.createElement("button");
+      recropCover.type = "button"; recropCover.className = "alt"; recropCover.textContent = "Recadrer la couverture actuelle";
+      recropCover.addEventListener("click", async () => {
+        recropCover.disabled = true;
+        try {
+          const cropped = await openCoverCropper(category.cover_url, "couverture de " + category.name);
+          if (!cropped) return;
+          croppedCoverFiles.set(coverFile, cropped);
+          await saveCategoryCover(category, coverFile, coverProvider, recropCover);
+        } finally { recropCover.disabled = false; }
+      });
+      coverControls.append(recropCover);
+    }
     coverControls.append(coverFile, coverProvider, saveCover);
 
     const count = document.createElement("p");
@@ -1832,7 +1978,7 @@ async function uploadCategoryCover(file, provider) {
 }
 
 async function saveCategoryCover(category, fileInput, providerSelect, button) {
-  const file = fileInput.files?.[0];
+  const file = getCroppedCoverFile(fileInput);
   if (!file) { showMessage(categoryMessage, "Choisis d'abord une image pour la couverture."); return; }
   button.disabled = true;
   try {
@@ -1840,6 +1986,7 @@ async function saveCategoryCover(category, fileInput, providerSelect, button) {
     const coverData = await uploadCategoryCover(file, providerSelect.value);
     const { error } = await db.from("video_categories").update(coverData).eq("id", category.id);
     if (error) throw new Error("Image envoyée, mais l'enregistrement Supabase a échoué : " + error.message);
+    croppedCoverFiles.delete(fileInput);
     showMessage(categoryMessage, "Couverture de « " + category.name + " » enregistrée.");
     await loadAdminCategories();
   } catch (error) { showMessage(categoryMessage, "Erreur : " + error.message); }
@@ -1869,13 +2016,13 @@ categoryForm?.addEventListener("submit", async event => {
     showMessage(categoryMessage, "Catégorie « " + data.name + " » créée.");
     if (categoryCoverFileInput?.files?.[0]) {
       try {
-        const coverData = await uploadCategoryCover(categoryCoverFileInput.files[0], categoryCoverProviderSelect?.value || "imagekit");
+        const coverData = await uploadCategoryCover(getCroppedCoverFile(categoryCoverFileInput), categoryCoverProviderSelect?.value || "imagekit");
         const { error: coverError } = await db.from("video_categories").update(coverData).eq("id", data.id);
         if (coverError) throw new Error(coverError.message);
         showMessage(categoryMessage, "Catégorie « " + data.name + " » créée avec sa couverture.");
       } catch (coverError) { showMessage(categoryMessage, "Catégorie créée, mais sa couverture n'a pas pu être enregistrée : " + coverError.message); }
     }
-    if (categoryCoverFileInput) categoryCoverFileInput.value = "";
+    if (categoryCoverFileInput) { categoryCoverFileInput.value = ""; croppedCoverFiles.delete(categoryCoverFileInput); }
     await loadAdminCategories();
     if (categorySelect) categorySelect.value = data.id;
   } catch (error) { showMessage(categoryMessage, "Impossible de créer la catégorie : " + error.message); }
@@ -3094,7 +3241,7 @@ videoForm.addEventListener("submit", async (event) => {
     : provider === "deepstorage" ? deepStorageFileInput.files[0]
     : provider === "mux" ? muxFileInput.files[0]
     : provider === "r2" ? r2FileInput.files[0] : null;
-  const selectedCover = coverFileInput.files[0];
+  const selectedCover = getCroppedCoverFile(coverFileInput);
   const selectedAnnouncementId = announcementSelect.value || null;
   const selectedAnnouncement = selectedAnnouncementId ? announcementsCache.find(item => item.id === selectedAnnouncementId) : null;
   if (selectedAnnouncement) currentThumbnailUrl = selectedAnnouncement.cover_url || currentThumbnailUrl;
