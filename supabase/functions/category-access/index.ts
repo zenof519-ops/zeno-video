@@ -77,7 +77,7 @@ Deno.serve(async(req:Request)=>{
       }
       await service.from("category_pin_attempts").delete().eq("category_id",categoryId).eq("ip_hash",hashedIp);
       const {data:allCategories,error:categoriesError}=await service.from("video_categories")
-        .select("id,name,parent_id,sort_order,cover_url,is_published,is_hidden,is_pin_protected")
+        .select("id,name,parent_id,sort_order,cover_url,is_published,is_hidden,is_pin_protected,genre,description,release_year")
         .order("sort_order",{ascending:true}).order("name",{ascending:true});
       if(categoriesError)throw categoriesError;
       const categoryIds=new Set([categoryId]);

@@ -142,7 +142,7 @@ async function loadVideos() {
         } catch {}
       }
       const name = document.createElement("strong");
-      name.textContent = category.name;
+      name.textContent = category.name + (category.genre ? " (" + category.genre + ")" : "");
       const amount = document.createElement("span");
       amount.className = "category-folder-count";
       const locked = category.is_pin_protected && !isUnlocked;
@@ -343,7 +343,7 @@ async function loadVideos() {
       back.textContent = parent ? "← Retour à " + parent.name : "← Retour à la bibliothèque";
       back.addEventListener("click", () => parent ? renderCategory(parent, access) : renderHome());
       const heading = document.createElement("h2");
-      heading.textContent = category.name;
+      heading.textContent = category.name + (category.genre ? " (" + category.genre + ")" : "");
       navigation.append(back);
 
       const naturalOrder = (a, b) =>
@@ -371,6 +371,33 @@ async function loadVideos() {
       }
       navigation.append(heading);
       categoryFilters.append(navigation);
+
+      const categoryIntro = document.createElement("section");
+      categoryIntro.className = "category-anime-intro";
+      if (category.genre || category.release_year) {
+        const details = document.createElement("div");
+        details.className = "category-anime-details";
+        if (category.genre) {
+          const genre = document.createElement("span");
+          genre.className = "category-anime-genre";
+          genre.textContent = category.genre;
+          details.append(genre);
+        }
+        if (category.release_year) {
+          const year = document.createElement("span");
+          year.className = "category-anime-year";
+          year.textContent = "Sortie : " + category.release_year;
+          details.append(year);
+        }
+        categoryIntro.append(details);
+      }
+      if (category.description) {
+        const description = document.createElement("p");
+        description.className = "category-anime-description";
+        description.textContent = category.description;
+        categoryIntro.append(description);
+      }
+      if (categoryIntro.childElementCount) categoryFilters.append(categoryIntro);
 
       grid.replaceChildren();
       count.textContent = (children.length + visibleVideos.length) + " élément(s)";
