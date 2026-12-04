@@ -1737,7 +1737,7 @@ function renderCategoryManager() {
     saveMetadata.textContent = "Enregistrer la fiche";
     saveMetadata.addEventListener("click", async () => {
       const year = releaseYearInput.value.trim();
-      if (year && (!/^\\d{4}$/.test(year) || Number(year) < 1900 || Number(year) > 2100)) {
+      if (year && (!/^\d{4}$/.test(year) || Number(year) < 1900 || Number(year) > 2100)) {
         showMessage(categoryMessage, "Indique une année comprise entre 1900 et 2100.");
         releaseYearInput.focus();
         return;
