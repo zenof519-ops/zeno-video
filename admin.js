@@ -31,6 +31,9 @@ const announcementSelect = document.getElementById("video-announcement-id");
 const categorySelect = document.getElementById("video-category-id");
 const categoryForm = document.getElementById("category-form");
 const categoryNameInput = document.getElementById("category-name");
+const categoryGenreInput = document.getElementById("category-genre");
+const categoryDescriptionInput = document.getElementById("category-description");
+const categoryReleaseYearInput = document.getElementById("category-release-year");
 const categoryList = document.getElementById("admin-category-list");
 const categoryMessage = document.getElementById("category-message");
 const categoryCoverFileInput = document.getElementById("category-cover-file");
@@ -1559,7 +1562,7 @@ async function prepareMuxDownload(video, button) {
 
 async function loadAdminCategories() {
   const { data, error } = await db.from("video_categories")
-    .select("id,name,parent_id,sort_order,created_at,cover_url,cover_provider,cover_cloudinary_public_id,cover_imagekit_file_id,is_published,is_hidden,is_pin_protected")
+    .select("id,name,parent_id,sort_order,created_at,cover_url,cover_provider,cover_cloudinary_public_id,cover_imagekit_file_id,is_published,is_hidden,is_pin_protected,genre,description,release_year")
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });
   if (error) {
@@ -1707,6 +1710,54 @@ function renderCategoryManager() {
     name.value = category.name;
     name.maxLength = 80;
     name.setAttribute("aria-label", "Nom de la catégorie " + category.name);
+    const metadataControls = document.createElement("div");
+    metadataControls.className = "category-metadata-admin";
+    const genreInput = document.createElement("input");
+    genreInput.type = "text";
+    genreInput.maxLength = 120;
+    genreInput.placeholder = "Genres (ex. Action, aventure)";
+    genreInput.value = category.genre || "";
+    genreInput.setAttribute("aria-label", "Genre(s) de " + category.name);
+    const descriptionInput = document.createElement("textarea");
+    descriptionInput.rows = 3;
+    descriptionInput.maxLength = 2000;
+    descriptionInput.placeholder = "Description de l’anime, de la saison ou de l’arc…";
+    descriptionInput.value = category.description || "";
+    descriptionInput.setAttribute("aria-label", "Description de " + category.name);
+    const releaseYearInput = document.createElement("input");
+    releaseYearInput.type = "number";
+    releaseYearInput.min = "1900";
+    releaseYearInput.max = "2100";
+    releaseYearInput.placeholder = "Année de sortie (facultatif)";
+    releaseYearInput.value = category.release_year || "";
+    releaseYearInput.setAttribute("aria-label", "Année de sortie de " + category.name);
+    const saveMetadata = document.createElement("button");
+    saveMetadata.type = "button";
+    saveMetadata.className = "alt";
+    saveMetadata.textContent = "Enregistrer la fiche";
+    saveMetadata.addEventListener("click", async () => {
+      const year = releaseYearInput.value.trim();
+      if (year && (!/^\\d{4}$/.test(year) || Number(year) < 1900 || Number(year) > 2100)) {
+        showMessage(categoryMessage, "Indique une année comprise entre 1900 et 2100.");
+        releaseYearInput.focus();
+        return;
+      }
+      saveMetadata.disabled = true;
+      const { error } = await db.from("video_categories").update({
+        genre: genreInput.value.trim() || null,
+        description: descriptionInput.value.trim() || null,
+        release_year: year ? Number(year) : null
+      }).eq("id", category.id);
+      saveMetadata.disabled = false;
+      if (error) {
+        showMessage(categoryMessage, "Impossible d’enregistrer la fiche : " + error.message);
+        return;
+      }
+      showMessage(categoryMessage, "Fiche de « " + category.name + " » enregistrée.");
+      await loadAdminCategories();
+    });
+    metadataControls.append(genreInput, descriptionInput, releaseYearInput, saveMetadata);
+
     const coverPreview = document.createElement("div");
     coverPreview.className = "category-admin-cover-preview";
     if (category.cover_url) {
@@ -1961,7 +2012,7 @@ function renderCategoryManager() {
       pinControls.append(removePin);
     }
     actions.append(openFolder, publishCategory, rename, empty, remove, permanentRemove);
-    card.append(name, hierarchy, coverPreview, coverControls, count, moveControls, pinControls, actions);
+    card.append(name, hierarchy, metadataControls, coverPreview, coverControls, count, moveControls, pinControls, actions);
     categoryList.append(card);
   }
 }
@@ -2007,11 +2058,14 @@ categoryForm?.addEventListener("submit", async event => {
   submit.disabled = true;
   try {
     const { data, error } = await db.from("video_categories")
-      .insert({ name, parent_id: parentId, sort_order: nextCategorySortOrder })
-      .select("id,name,parent_id,sort_order,created_at,cover_url,cover_provider,cover_cloudinary_public_id,cover_imagekit_file_id,is_published,is_hidden")
+      .insert({ name, parent_id: parentId, sort_order: nextCategorySortOrder, genre: categoryGenreInput?.value.trim() || null, description: categoryDescriptionInput?.value.trim() || null, release_year: categoryReleaseYearInput?.value ? Number(categoryReleaseYearInput.value) : null })
+      .select("id,name,parent_id,sort_order,created_at,cover_url,cover_provider,cover_cloudinary_public_id,cover_imagekit_file_id,is_published,is_hidden,genre,description,release_year")
       .single();
     if (error) throw new Error(error.code === "23505" ? "Un dossier de même nom existe déjà à cet emplacement." : error.message);
     categoryNameInput.value = "";
+    if (categoryGenreInput) categoryGenreInput.value = "";
+    if (categoryDescriptionInput) categoryDescriptionInput.value = "";
+    if (categoryReleaseYearInput) categoryReleaseYearInput.value = "";
     if (parentSelect) parentSelect.value = "";
     showMessage(categoryMessage, "Catégorie « " + data.name + " » créée.");
     if (categoryCoverFileInput?.files?.[0]) {
