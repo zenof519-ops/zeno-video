@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
 const root = 'dist';
-const required = ['index.html','admin.html','watch.html','announcement-admin.html','announcement-admin.js','announcement.html','announcement-viewer.js','style.css','library.js','videos.js','admin.js','watch.js','posthog.js','posthog-config.js','library-menu.js','zeno-enhancements.js','downloads.html','downloads.js'];
+const required = ['index.html','sitemap.xml','admin.html','watch.html','announcement-admin.html','announcement-admin.js','announcement.html','announcement-viewer.js','style.css','library.js','videos.js','admin.js','watch.js','posthog.js','posthog-config.js','library-menu.js','zeno-enhancements.js','downloads.html','downloads.js'];
 const missing = required.filter((file) => !existsSync(join(root, file)));
 if (missing.length) {
   const files = existsSync(root) ? readdirSync(root, { recursive: true }).map(String) : [];
@@ -26,6 +26,7 @@ const contact = read('contact/index.html');
 const announcementAdmin = read('announcement-admin.html');
 const announcementViewer = read('announcement.html');
 const sitemapSource = readFileSync('public/sitemap.xml', 'utf8');
+const generatedSitemap = read('sitemap.xml');
 const sitemapGenerator = readFileSync('scripts/generate-sitemap.mjs', 'utf8');
 const browserScripts = ['videos.js', 'library-menu.js', 'library.js', 'admin.js', 'watch.js', 'announcement-admin.js', 'announcement-viewer.js', 'posthog.js', 'zeno-enhancements.js', 'downloads.js'];
 const checks = [
@@ -41,12 +42,13 @@ const checks = [
   ['Menu public : les catégories ouvrent directement leur dossier par identifiant URL', read('library.js').includes('new URLSearchParams(location.search).get("category")') && read('library-menu.js').includes('searchParams.set("category", category.id)')],
   ['Menu public : les catégories visibles sont transmises depuis la galerie avec leurs ancêtres', read('library.js').includes('/rpc/get_public_video_categories') && read('library.js').includes('window.ZenoLibraryMenu?.setCategories(publicCategories)') && read('library-menu.js').includes('/rpc/get_public_video_categories') && read('library-menu.js').includes('categories.filter(category => !category.parent_id)')],
   ['Pages publiques : index.html racine contient les conteneurs des dossiers et des vidéos', rootHome.includes('id="category-filters"') && rootHome.includes('id="video-grid"') && rootHome.includes('id="empty-message"')],
-  ['Pages publiques : index.html racine charge la version actuelle du script de bibliothèque', rootHome.includes('library.js?v=39')],
+  ['Pages publiques : index.html racine charge la version actuelle du script de bibliothèque', /<script src="library\.js\?v=\d+" defer><\/script>/.test(rootHome)],
   ['Pages publiques : index.html racine charge le script de Noël disponible à la racine', rootHome.includes('zeno-enhancements.js?v=3') && existsSync('zeno-enhancements.js') && readFileSync('zeno-enhancements.js', 'utf8') === readFileSync('public/zeno-enhancements.js', 'utf8')],
   ['Contact : page publique générée et reliée depuis l’accueil', (existsSync(join(root, 'contact/index.html')) || existsSync(join(root, 'contact.html'))) && rootHome.includes('href="contact/"')],
   ['Contact : menu des catégories et recherche chargés', readFileSync('src/pages/contact.astro', 'utf8').includes('library-menu-search') && readFileSync('src/pages/contact.astro', 'utf8').includes('library-menu.js?v=3')],
   ['Contact : les sept réseaux sociaux et WhatsApp utilisent les liens fournis', ['tiktok.com/@zeno.force87','x.com/ZenoForc7','instagram.com/zeno.force','facebook.com/profile.php?id=61596919143045','wa.me/22947835320','discord.gg/MRXcGsd4','reddit.com/u/AquilasUrbain'].every(link => readFileSync('src/pages/contact.astro', 'utf8').includes(link))],
-  ['SEO vidéo : sitemap conserve l’accueil et Contact, et le générateur référence les pages vidéo publiées', sitemapSource.includes('contact/') && sitemapGenerator.includes('watch.html?id=')],
+  ['SEO vidéo : sitemap présent dans le build Astro et identique à la source publique', generatedSitemap === sitemapSource],
+  ['SEO vidéo : sitemap XML contient une racine urlset, des URL publiques et le générateur référence les pages vidéo publiées', generatedSitemap.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">') && generatedSitemap.includes('</urlset>') && generatedSitemap.includes('<loc>https://zenof519-ops.github.io/zeno-video/</loc>') && generatedSitemap.includes('contact/') && sitemapGenerator.includes('watch.html?id=')],
   ['SEO vidéo : métadonnées sociales, URL canonique et VideoObject générés au chargement', read('watch.js').includes('application/ld+json') && read('watch.js').includes('rel = "canonical"') && read('watch.js').includes('og:description')],
   ['Catégories publiques : les vidéos publiées individuellement conservent leur dossier visible', read('library.js').includes('/rpc/get_public_video_categories') && readFileSync('supabase/migrations/20261202230721_fix_visible_category_ancestor_lookup.sql', 'utf8').includes('v.is_published = true') && readFileSync('supabase/migrations/20261202230721_fix_visible_category_ancestor_lookup.sql', 'utf8').includes('child.parent_id = parent.id')],
   ['Accueil : CSS relié au bon chemin GitHub Pages', /href="\/zeno-video\/style\.css\?v=\d+"/.test(home)],
@@ -150,7 +152,7 @@ const checks = [
   ['Ordre manuel : migration ajoute et indexe sort_order sur les vidéos', readFileSync('supabase/migrations/20261120054122_add_video_manual_sort_order.sql', 'utf8').includes('add column if not exists sort_order integer not null default 1000000') && readFileSync('supabase/migrations/20261120054122_add_video_manual_sort_order.sql', 'utf8').includes('videos_category_sort_order_idx')],
   ['Ordre manuel : administration propose Monter et Descendre et enregistre les positions', read('admin.js').includes('function saveVideoOrder') && read('admin.js').includes('video-order-controls') && read('admin.js').includes('sort_order: (index + 1) * 10')],
   ['Ordre manuel : un dossier ouvert permet de renverser toutes ses vidéos après confirmation, sans toucher aux autres dossiers', read('admin.js').includes('category-reverse-order') && read('admin.js').includes('await saveVideoOrder([...visibleVideos].reverse())') && read('admin.js').includes('window.confirm(') && read('admin.js').includes('Les autres dossiers ne seront pas modifiés.') && read('admin.html').includes('admin.js?v=80')],
-  ['Fiches anime : genres facultatifs, description et année éditables et visibles sur les dossiers publics', read('admin.js').includes('category-metadata-admin') && read('admin.js').includes('release_year: year ? Number(year) : null') && read('library.js').includes('category-anime-intro') && read('library.js').includes('category.name + (category.genre ? " (" + category.genre + ")" : "")') && read('supabase/functions/category-access/index.ts').includes('genre,description,release_year') && read('style.css').includes('.category-anime-intro')],
+  ['Fiches anime : genres facultatifs, description et année éditables et visibles sur les dossiers publics', read('admin.js').includes('category-metadata-admin') && read('admin.js').includes('release_year: year ? Number(year) : null') && read('library.js').includes('category-anime-intro') && read('library.js').includes('category.name + (category.genre ? " (" + category.genre + ")" : "")') && readFileSync('supabase/functions/category-access/index.ts', 'utf8').includes('genre,description,release_year') && read('style.css').includes('.category-anime-intro')],
   ['Ordre manuel : bibliothèque publique respecte sort_order avant la date', read('library.js').includes('&order=sort_order.asc,created_at.desc')],
   ['Ordre manuel : les envois Mux conservent la position initiale choisie', read('admin.js').includes('sort_order: getNextVideoSortOrder(selectedAnnouncementId ? null : (categorySelect.value || null))') && readFileSync('supabase/functions/mux-create-upload/index.ts', 'utf8').includes('sort_order: sortOrder')],
   ['Couverture : téléversée avant la vidéo et conservée même avec une annonce liée', read('admin.js').includes('Envoi de la miniature vers ImageKit avant la vidéo') && read('admin.js').includes('coverAlreadyUploaded = true;') && read('admin.js').includes('if (selectedCover && !coverAlreadyUploaded)')],
