@@ -158,6 +158,55 @@ async function loadVideos() {
       return button;
     }
 
+    function makeQuickJump(label, items) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "category-quick-jump";
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "category-quick-jump-toggle";
+      toggle.textContent = "☷ " + label;
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.setAttribute("aria-haspopup", "true");
+      const menu = document.createElement("div");
+      menu.className = "category-quick-jump-menu";
+      menu.hidden = true;
+      menu.setAttribute("aria-label", label);
+      const closeMenu = () => {
+        menu.hidden = true;
+        toggle.setAttribute("aria-expanded", "false");
+        document.removeEventListener("pointerdown", closeOnOutside);
+      };
+      const closeOnOutside = event => {
+        if (!wrapper.contains(event.target)) closeMenu();
+      };
+      toggle.addEventListener("click", () => {
+        const opening = menu.hidden;
+        menu.hidden = !opening;
+        toggle.setAttribute("aria-expanded", String(opening));
+        if (opening) document.addEventListener("pointerdown", closeOnOutside);
+        else document.removeEventListener("pointerdown", closeOnOutside);
+      });
+      wrapper.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !menu.hidden) {
+          closeMenu();
+          toggle.focus();
+        }
+      });
+      for (const item of items) {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "category-quick-jump-option";
+        option.textContent = item.label;
+        option.addEventListener("click", () => {
+          closeMenu();
+          item.onSelect();
+        });
+        menu.append(option);
+      }
+      wrapper.append(toggle, menu);
+      return wrapper;
+    }
+
     function renderHome() {
       categoryFilters.replaceChildren();
       categoryFilters.hidden = false;
@@ -282,23 +331,48 @@ async function loadVideos() {
     function renderCategory(category, access = null) {
       categoryFilters.replaceChildren();
       categoryFilters.hidden = false;
+      const categorySource = access?.categories || publicCategories;
+      const children = getCategoryChildren(category.id, categorySource);
+      const visibleVideos = (access?.videos || categoryVideos).filter(video => video.category_id === category.id);
       const navigation = document.createElement("div");
       navigation.className = "category-navigation public-category-navigation";
       const back = document.createElement("button");
       back.type = "button";
       back.className = "btn alt category-back";
-      const parent = category.parent_id ? publicCategories.find(item => item.id === category.parent_id) : null;
+      const parent = category.parent_id ? categorySource.find(item => item.id === category.parent_id) : null;
       back.textContent = parent ? "← Retour à " + parent.name : "← Retour à la bibliothèque";
       back.addEventListener("click", () => parent ? renderCategory(parent, access) : renderHome());
       const heading = document.createElement("h2");
       heading.textContent = category.name;
-      navigation.append(back, heading);
+      navigation.append(back);
+
+      const naturalOrder = (a, b) =>
+        String(a || "").localeCompare(String(b || ""), "fr", { numeric: true, sensitivity: "base" });
+      if (children.length) {
+        const folderItems = [...children].sort((a, b) => naturalOrder(a.name, b.name)).map(child => ({
+          label: child.name,
+          onSelect: () => {
+            if (access) renderCategory(child, access);
+            else {
+              const protectedRoot = getProtectedAncestor(child);
+              if (protectedRoot) openProtectedCategory(protectedRoot);
+              else renderCategory(child);
+            }
+          }
+        }));
+        navigation.append(makeQuickJump("Sous-dossiers", folderItems));
+      }
+      if (visibleVideos.length) {
+        const episodeItems = [...visibleVideos].sort((a, b) => naturalOrder(a.title, b.title)).map(video => ({
+          label: video.title || "Vidéo sans titre",
+          onSelect: () => { window.location.href = "watch.html?v=10&id=" + encodeURIComponent(video.id); }
+        }));
+        navigation.append(makeQuickJump("Épisodes", episodeItems));
+      }
+      navigation.append(heading);
       categoryFilters.append(navigation);
 
       grid.replaceChildren();
-      const categorySource = access?.categories || publicCategories;
-      const children = getCategoryChildren(category.id, categorySource);
-      const visibleVideos = (access?.videos || categoryVideos).filter(video => video.category_id === category.id);
       count.textContent = (children.length + visibleVideos.length) + " élément(s)";
       empty.hidden = children.length + visibleVideos.length !== 0;
       empty.textContent = "Aucun dossier ni vidéo dans cette catégorie pour le moment.";
