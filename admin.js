@@ -2180,6 +2180,26 @@ async function loadAdminVideos() {
     const heading = document.createElement("h3");
     heading.textContent = currentCategory.name + " · " + visibleVideos.length + (visibleVideos.length > 1 ? " vidéos" : " vidéo");
     navigation.append(back, heading);
+    if (visibleVideos.length > 1) {
+      const reverseOrderButton = document.createElement("button");
+      reverseOrderButton.type = "button";
+      reverseOrderButton.className = "alt category-reverse-order";
+      reverseOrderButton.textContent = "↕ Renverser l’ordre complet";
+      reverseOrderButton.setAttribute(
+        "aria-label",
+        "Renverser l’ordre des " + visibleVideos.length + " vidéos du dossier " + currentCategory.name
+      );
+      reverseOrderButton.addEventListener("click", async () => {
+        const confirmed = window.confirm(
+          "Renverser l’ordre des " + visibleVideos.length + " vidéos de « " + currentCategory.name +
+          " » ?\n\nLa première vidéo deviendra la dernière et inversement. Les autres dossiers ne seront pas modifiés."
+        );
+        if (!confirmed) return;
+        reverseOrderButton.disabled = true;
+        await saveVideoOrder([...visibleVideos].reverse());
+      });
+      navigation.append(reverseOrderButton);
+    }
     videoList.append(navigation);
   } else {
     const heading = document.createElement("p");
