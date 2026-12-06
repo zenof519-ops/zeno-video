@@ -10,13 +10,28 @@
     const panel = name => take(document.getElementById(name)?.closest("section"));
     const pages = [
       {id:"overview",title:"Tableau de bord",desc:"Vue générale, statistiques et maintenance du samedi.",nodes:[id("weekly-maintenance-panel"),take(dashboard.querySelector(":scope > .stats-panel"))]},
-      {id:"announcements",title:"Gestion des annonces",desc:"Créer et gérer les annonces À venir et leurs couvertures.",nodes:[panel("announcement-form")]},
+      {id:"announcements",title:"Gestion des annonces",desc:"Créer et gérer les annonces À venir et leurs couvertures.",nodes:[panel("announcement-form") ]},
       {id:"videos",title:"Gestion des vidéos",desc:"Ajouter, modifier, publier, classer et gérer les vidéos.",nodes:[panel("video-form"),panel("admin-video-list")]},
       {id:"categories",title:"Dossiers et catégories",desc:"Créer et organiser les dossiers de la vidéothèque.",nodes:[id("category-management")]},
       {id:"comments",title:"Gestion des commentaires",desc:"Lire les avis, répondre, masquer ou supprimer.",nodes:[id("comment-management")]},
       {id:"hosting",title:"Surveillance des hébergeurs",desc:"Mesures, quotas, volumes hébergés et contrôles des services.",nodes:[id("hosting-usage-panel"),id("bunny-hosting-settings"),id("deepstorage-hosting-settings"),id("r2-hosting-settings"),take(dashboard.querySelector(":scope > .delete-status-panel"))]}
     ];
     Array.from(dashboard.children).filter(node=>!used.has(node)).forEach(node=>pages[0].nodes.push(take(node)));
+    const announcementView=pages.find(page=>page.id==="announcements");
+    if(announcementView){
+      const frame=document.createElement("iframe");
+      frame.id="announcement-manager-frame";frame.title="Gestion complète des annonces photo et vidéo";
+      frame.src="announcement-admin.html?embed=1";frame.loading="lazy";frame.setAttribute("allow","clipboard-read; clipboard-write");
+      frame.style.cssText="display:block;width:100%;min-height:1100px;height:1100px;border:1px solid #49345f;border-radius:16px;background:#100c19;";
+      frame.setAttribute("tabindex","0");
+      announcementView.nodes.push(frame);
+      window.addEventListener("message",event=>{
+        if(event.origin!==window.location.origin||event.source!==frame.contentWindow)return;
+        if(event.data?.type==="zeno-announcement-frame-height"&&Number.isFinite(event.data.height)){
+          frame.style.height=Math.max(900,Math.min(6000,event.data.height))+"px";
+        }
+      });
+    }
     pages.forEach(page=>{
       const view=document.createElement("section");view.className="admin-view";view.dataset.adminView=page.id;view.hidden=page.id!=="overview";
       const heading=document.createElement("div");heading.className="admin-view-heading";
@@ -34,7 +49,7 @@
     };
     buttons.forEach(button=>button.addEventListener("click",()=>go(button.dataset.adminPage)));
     workspace.querySelectorAll("[data-admin-go]").forEach(button=>button.addEventListener("click",()=>{
-      const page=button.dataset.adminGo;const focus=button.dataset.adminFocus||(page==="announcements"?"announcement-title":page==="videos"?"video-name":page==="categories"?"category-name":null);go(page,focus);
+      const page=button.dataset.adminGo;const focus=button.dataset.adminFocus||(page==="announcements"?"announcement-manager-frame":page==="videos"?"video-name":page==="categories"?"category-name":null);go(page,focus);
     }));
     const mobile=document.getElementById("admin-mobile-menu");
     mobile?.addEventListener("click",()=>{const open=!workspace.classList.contains("admin-drawer-open");workspace.classList.toggle("admin-drawer-open",open);mobile.setAttribute("aria-expanded",String(open));});
@@ -45,7 +60,6 @@
       ["Maintenance du samedi","Actualiser les contrôles et valider la maintenance","overview","run-weekly-maintenance-checks","samedi maintenance actualiser"],
       ["Statistiques globales","Vidéos publiées, lectures et téléchargements","overview","stat-total","statistiques vues lectures téléchargements"],
       ["Gestion des annonces","Créer une annonce À venir","announcements","announcement-title","annonce annonces couverture"],
-      ["Administration des annonces photo / vidéo","Ouvrir la page avancée des annonces","url","announcement-admin.html","annonce photo vidéo"],
       ["Ajouter une vidéo","Formulaire d'envoi et de publication","videos","video-name","vidéo video ajouter upload publier"],
       ["Mes vidéos","Liste, classement, modification et suppression","videos","admin-video-list","mes vidéos supprimer modifier classer"],
       ["Dossiers et catégories","Créer ou organiser les dossiers","categories","category-name","dossier dossiers catégories sous-dossier"],
