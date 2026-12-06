@@ -285,32 +285,38 @@ async function loadVideo() {
       const announcements = await announcementResponse.json();
       const announcement = announcements[0];
       linkedAnnouncement = announcement || null;
-      if (!announcement) throw new Error("Annonce introuvable ou masquée.");
+      // Compatibilité avec les anciens liens ?a=... : si l'annonce a été masquée
+      // après remplacement, retrouver directement la vidéo publiée qui lui est liée.
       const linkedResponse = await fetch(
         `${SUPABASE_URL}/rest/v1/videos?select=id&announcement_id=eq.${encodeURIComponent(announcementId)}&is_published=eq.true&limit=1`,
         { headers }
       );
       if (!linkedResponse.ok) throw new Error("Impossible de vérifier la disponibilité de cette vidéo.");
       const linked = await linkedResponse.json();
-      if (!linked[0]) {
-        document.title = announcement.title + " — Bientôt sur Zeno Video";
-        document.getElementById("video-title").textContent = announcement.title;
-        document.getElementById("video-description").textContent = announcement.description || "";
-        const cover = document.createElement("img");
-        cover.src = announcement.cover_url;
-        cover.alt = "Couverture de " + announcement.title;
-        cover.style.display = "block"; cover.style.width = "100%"; cover.style.maxWidth = "900px";
-        cover.style.maxHeight = "70vh"; cover.style.objectFit = "contain"; cover.style.margin = "0 auto";
-        const label = document.createElement("p"); label.className = "eyebrow"; label.textContent = "À VENIR";
-        const message = document.createElement("p"); message.className = "intro";
-        message.textContent = announcement.scheduled_for
-          ? "Sortie prévue le " + new Date(announcement.scheduled_for).toLocaleString("fr-FR") + "."
-          : "Cette vidéo sera bientôt disponible sur Zeno Video.";
-        wrap.replaceChildren(cover, label, message);
-        downloadButton.hidden = true;
-        return;
+      if (!announcement) {
+        if (!linked[0]) throw new Error("Annonce introuvable ou vidéo remplacée indisponible.");
+        id = linked[0].id;
+      } else {
+        if (!linked[0]) {
+          document.title = announcement.title + " — Bientôt sur Zeno Video";
+          document.getElementById("video-title").textContent = announcement.title;
+          document.getElementById("video-description").textContent = announcement.description || "";
+          const cover = document.createElement("img");
+          cover.src = announcement.cover_url;
+          cover.alt = "Couverture de " + announcement.title;
+          cover.style.display = "block"; cover.style.width = "100%"; cover.style.maxWidth = "900px";
+          cover.style.maxHeight = "70vh"; cover.style.objectFit = "contain"; cover.style.margin = "0 auto";
+          const label = document.createElement("p"); label.className = "eyebrow"; label.textContent = "À VENIR";
+          const message = document.createElement("p"); message.className = "intro";
+          message.textContent = announcement.scheduled_for
+            ? "Sortie prévue le " + new Date(announcement.scheduled_for).toLocaleString("fr-FR") + "."
+            : "Cette vidéo sera bientôt disponible sur Zeno Video.";
+          wrap.replaceChildren(cover, label, message);
+          downloadButton.hidden = true;
+          return;
+        }
+        id = linked[0].id;
       }
-      id = linked[0].id;
     }
     if (!id) throw new Error("Vidéo introuvable");
 
@@ -561,13 +567,21 @@ downloadButton.addEventListener("click", () => {
 document.getElementById("copy-watch-link").onclick =
   async () => {
     try {
-      await navigator.clipboard.writeText(location.href);
+      const shareUrl = new URL(location.href);
+      shareUrl.searchParams.delete("v");
+      shareUrl.searchParams.delete("a");
+      if (id) shareUrl.searchParams.set("id", id);
+      await navigator.clipboard.writeText(shareUrl.toString());
 
       document.getElementById("copy-watch-link").textContent =
         "Lien copié !";
 
     } catch {
-      prompt("Copie ce lien :", location.href);
+      const shareUrl = new URL(location.href);
+      shareUrl.searchParams.delete("v");
+      shareUrl.searchParams.delete("a");
+      if (id) shareUrl.searchParams.set("id", id);
+      prompt("Copie ce lien :", shareUrl.toString());
     }
   };
 
