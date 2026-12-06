@@ -1,3 +1,4 @@
+(() => {
 const SUPABASE_URL = "https://pvzucwayxudnnmskkodk.supabase.co";
 const SUPABASE_KEY = "sb_publishable_v8D1gyzp2peCtsYj7Zxh8w_PdSAiajV";
 const R2_WORKER_URL = "https://zeno-video-media.zenof519.workers.dev";
@@ -9,34 +10,38 @@ const CLOUDINARY_VIDEO_UPLOAD_PRESET = "zeno_video_upload";
 const CLOUDINARY_IMAGE_UPLOAD_PRESET = "zeno_cover_upload";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-const loginSection = document.getElementById("login-section");
+const integratedManager = Boolean(document.getElementById("announcement-manager"));
+const getManagerElement = id => document.getElementById(integratedManager ? "announcement-manager-" + id : id);
+let integratedManagerUserId = null;
+
+const loginSection = integratedManager ? null : document.getElementById("login-section");
 const dashboard = document.getElementById("dashboard");
-const form = document.getElementById("announcement-form");
-const message = document.getElementById("form-message");
-const list = document.getElementById("announcement-list");
-const mediaType = document.getElementById("media-type");
-const videoFields = document.getElementById("video-fields");
-const providerSelect = document.getElementById("video-provider");
-const coverInput = document.getElementById("cover-file");
-const coverProviderSelect = document.getElementById("cover-provider");
-const coverPreview = document.getElementById("cover-preview");
-const cloudinaryFile = document.getElementById("cloudinary-file");
-const cloudinarySource = document.getElementById("cloudinary-source");
-const muxFile = document.getElementById("mux-file");
-const muxStatus = document.getElementById("mux-status");
-const viooSource = document.getElementById("vioo-source");
-const dropboxSource = document.getElementById("dropbox-source");
-const oneDriveSource = document.getElementById("onedrive-source");
-const oneDriveHelperMessage = document.getElementById("onedrive-helper-message");
-const oneDriveChatGPTButton = document.getElementById("onedrive-chatgpt-button");
-const deepStorageFile = document.getElementById("deepstorage-file");
-const deepStorageSource = document.getElementById("deepstorage-source");
-const deepStorageStatusElement = document.getElementById("deepstorage-status");
-const bunnySource = document.getElementById("bunny-source");
-const bunnyDownloadSource = document.getElementById("bunny-download-source");
-const r2File = document.getElementById("r2-file");
-const r2StatusElement = document.getElementById("r2-status");
-const saveButton = document.getElementById("save-button");
+const form = getManagerElement("announcement-form");
+const message = getManagerElement("form-message");
+const list = getManagerElement("announcement-list");
+const mediaType = getManagerElement("media-type");
+const videoFields = getManagerElement("video-fields");
+const providerSelect = getManagerElement("video-provider");
+const coverInput = getManagerElement("cover-file");
+const coverProviderSelect = getManagerElement("cover-provider");
+const coverPreview = getManagerElement("cover-preview");
+const cloudinaryFile = getManagerElement("cloudinary-file");
+const cloudinarySource = getManagerElement("cloudinary-source");
+const muxFile = getManagerElement("mux-file");
+const muxStatus = getManagerElement("mux-status");
+const viooSource = getManagerElement("vioo-source");
+const dropboxSource = getManagerElement("dropbox-source");
+const oneDriveSource = getManagerElement("onedrive-source");
+const oneDriveHelperMessage = getManagerElement("onedrive-helper-message");
+const oneDriveChatGPTButton = getManagerElement("onedrive-chatgpt-button");
+const deepStorageFile = getManagerElement("deepstorage-file");
+const deepStorageSource = getManagerElement("deepstorage-source");
+const deepStorageStatusElement = getManagerElement("deepstorage-status");
+const bunnySource = getManagerElement("bunny-source");
+const bunnyDownloadSource = getManagerElement("bunny-download-source");
+const r2File = getManagerElement("r2-file");
+const r2StatusElement = getManagerElement("r2-status");
+const saveButton = getManagerElement("save-button");
 
 let announcements = [];
 let editingId = null;
@@ -45,14 +50,14 @@ let currentCover = null;
 let coverObjectUrl = null;
 
 let croppedCoverFile = null;
-const recropCoverButton = document.getElementById("recrop-cover-current");
-const cropModal = document.getElementById("cover-crop-modal");
-const cropViewport = document.getElementById("cover-crop-viewport");
-const cropImage = document.getElementById("cover-crop-image");
-const cropZoom = document.getElementById("cover-crop-zoom");
-const cropTitle = document.getElementById("cover-crop-title");
-const cropApply = document.getElementById("cover-crop-apply");
-const cropCancel = document.getElementById("cover-crop-cancel");
+const recropCoverButton = getManagerElement("recrop-cover-current");
+const cropModal = getManagerElement("cover-crop-modal");
+const cropViewport = getManagerElement("cover-crop-viewport");
+const cropImage = getManagerElement("cover-crop-image");
+const cropZoom = getManagerElement("cover-crop-zoom");
+const cropTitle = getManagerElement("cover-crop-title");
+const cropApply = getManagerElement("cover-crop-apply");
+const cropCancel = getManagerElement("cover-crop-cancel");
 let cropState = null, cropResolve = null;
 function selectedCoverFile(){return croppedCoverFile||coverInput.files?.[0]||null;}
 function clampCrop(){
@@ -123,7 +128,7 @@ function updateMediaFields(){
 function updateProviderFields(){
   const provider=providerSelect.value;
   for(const name of ["cloudinary","mux","vioo","dropbox","onedrive","deepstorage","bunny","r2"]){
-    document.getElementById(name+"-fields").classList.toggle("admin-hidden",provider!==name);
+    getManagerElement(name+"-fields").classList.toggle("admin-hidden",provider!==name);
   }
   deepStorageFile.disabled=provider!=="deepstorage"||!deepStorageStatus.available;
   muxFile.disabled=provider!=="mux"||Boolean(editingId);
@@ -203,7 +208,7 @@ function isOneDriveEmbedUrl(value){
 function refreshOneDriveHelper(){
   const value=oneDriveSource.value.trim();
   const isEmbed=Boolean(value)&&isOneDriveEmbedUrl(value);
-  document.getElementById("onedrive-helper").classList.remove("admin-hidden");
+  getManagerElement("onedrive-helper").classList.remove("admin-hidden");
   oneDriveChatGPTButton.classList.toggle("admin-hidden",isEmbed);
   if(!value)oneDriveHelperMessage.textContent="Colle ton lien de partage OneDrive ici. Si ce n’est pas encore un lien Embed, le bouton peut t’aider à le convertir.";
   else if(isEmbed)oneDriveHelperMessage.textContent="✓ Un lien d’intégration OneDrive semble détecté. Tu peux l’enregistrer.";
@@ -725,16 +730,16 @@ function resetForm(){
   recropCoverButton.disabled=true;
   if(coverObjectUrl)URL.revokeObjectURL(coverObjectUrl);coverObjectUrl=null;
   coverPreview.removeAttribute("src");coverPreview.classList.add("admin-hidden");
-  saveButton.textContent="Publier l’annonce";document.getElementById("cancel-button").classList.add("admin-hidden");
+  saveButton.textContent="Publier l’annonce";getManagerElement("cancel-button").classList.add("admin-hidden");
   muxStatus.textContent="Envoi direct depuis ton téléphone vers Mux, avec reprise automatique si la connexion est interrompue. Limite de ce formulaire : 1 Go.";
   updateMediaFields();show(message,"");
 }
-document.getElementById("cancel-button").addEventListener("click",resetForm);
+getManagerElement("cancel-button").addEventListener("click",resetForm);
 
 async function loadAnnouncements(){
   const {data,error}=await db.from("video_announcements").select("*").order("created_at",{ascending:false});
   if(error){show(message,"Chargement impossible : "+error.message);return;}
-  announcements=data||[];document.getElementById("count").textContent=announcements.length+" annonce(s)";list.replaceChildren();
+  announcements=data||[];getManagerElement("count").textContent=announcements.length+" annonce(s)";list.replaceChildren();
   if(!announcements.length){list.textContent="Aucune annonce pour le moment.";return;}
   const {data:linked,error:linkedError}=await db.from("videos").select("announcement_id,mux_status").not("announcement_id","is",null);
   if(linkedError){show(message,"Vérification des vidéos associées impossible : "+linkedError.message);return;}
@@ -752,9 +757,9 @@ async function loadAnnouncements(){
     edit.addEventListener("click",()=>{
       editingId=item.id;editingItem=item;currentCover=item.cover_url||null;
       recropCoverButton.disabled=!currentCover;
-      document.getElementById("title").value=item.title||"";
-      document.getElementById("description").value=item.description||"";
-      document.getElementById("scheduled").value=item.scheduled_for?new Date(item.scheduled_for).toISOString().slice(0,16):"";
+      getManagerElement("title").value=item.title||"";
+      getManagerElement("description").value=item.description||"";
+      getManagerElement("scheduled").value=item.scheduled_for?new Date(item.scheduled_for).toISOString().slice(0,16):"";
       mediaType.value=item.media_type||"photo";providerSelect.value=item.video_provider||"cloudinary";
       coverProviderSelect.value=currentCover&&currentCover.includes("ik.imagekit.io")?"imagekit":"cloudinary";
       cloudinarySource.value=item.video_provider==="cloudinary"?item.video_url||"":"";
@@ -769,7 +774,7 @@ async function loadAnnouncements(){
       if(currentCover){coverPreview.src=currentCover;coverPreview.classList.remove("admin-hidden");}else coverPreview.classList.add("admin-hidden");
       updateMediaFields();
       if(item.video_provider==="mux")muxStatus.textContent=item.video_url&&!item.video_url.startsWith("mux-pending")?"Vidéo Mux déjà traitée. Pour la remplacer, crée une nouvelle annonce.":"Cette annonce attend la fin du traitement Mux. Pour remplacer le fichier, crée une nouvelle annonce.";
-      saveButton.textContent="Enregistrer les modifications";document.getElementById("cancel-button").classList.remove("admin-hidden");
+      saveButton.textContent="Enregistrer les modifications";getManagerElement("cancel-button").classList.remove("admin-hidden");
       form.scrollIntoView({behavior:"smooth"});
     });
     const visibility=document.createElement("button");visibility.className="alt";visibility.textContent=item.is_visible?"Masquer":"Afficher";
@@ -1126,9 +1131,9 @@ async function saveMuxAnnouncement({title,description,dateValue,coverUrl,coverUp
 
 form.addEventListener("submit",async event=>{
   event.preventDefault();
-  const title=document.getElementById("title").value.trim();
-  const description=document.getElementById("description").value.trim();
-  const dateValue=document.getElementById("scheduled").value;
+  const title=getManagerElement("title").value.trim();
+  const description=getManagerElement("description").value.trim();
+  const dateValue=getManagerElement("scheduled").value;
   const type=mediaType.value,provider=providerSelect.value,coverFile=selectedCoverFile();
   if(!title){show(message,"Ajoute un titre.");return;}
   if(!coverFile&&!currentCover){show(message,"Ajoute une couverture à cette annonce.");return;}
@@ -1172,7 +1177,7 @@ form.addEventListener("submit",async event=>{
         if(cloudFile){
           show(message,"Envoi de la vidéo vers Cloudinary…");
           let fileToUpload=cloudFile;
-          if(document.getElementById("upload-quality").value==="480p"){show(message,"Préparation de la compression locale en 480p…");fileToUpload=await compressVideoTo480p(cloudFile);}
+          if(getManagerElement("upload-quality").value==="480p"){show(message,"Préparation de la compression locale en 480p…");fileToUpload=await compressVideoTo480p(cloudFile);}
           const uploaded=await uploadToCloudinary(fileToUpload,"video");videoUrl=uploaded.secure_url;
         }else if(raw)videoUrl=normalizeCloudinarySource(raw);
         else if(editingItem?.video_provider==="cloudinary")videoUrl=editingItem.video_url;
@@ -1212,15 +1217,34 @@ form.addEventListener("submit",async event=>{
 });
 
 async function openDashboard(user){
+  if(integratedManager){
+    if(!user||user.id!==ADMIN_ID){show(message,"Connecte-toi à l’administration Zeno Video pour gérer les annonces.");integratedManagerUserId=null;return;}
+    if(integratedManagerUserId===user.id)return;
+    integratedManagerUserId=user.id;
+    await loadAnnouncements();await checkDeepStorageAvailability(true);
+    return;
+  }
   if(!user||user.id!==ADMIN_ID){await db.auth.signOut();loginSection.classList.remove("admin-hidden");dashboard.classList.add("admin-hidden");show(document.getElementById("login-message"),"Accès réservé à l’administrateur.");return;}
   loginSection.classList.add("admin-hidden");dashboard.classList.remove("admin-hidden");
   await loadAnnouncements();await checkDeepStorageAvailability(true);
 }
-db.auth.getSession().then(({data,error})=>{if(error)show(document.getElementById("login-message"),error.message);if(data?.session)openDashboard(data.session.user);});
-document.getElementById("login-form").addEventListener("submit",async event=>{
-  event.preventDefault();show(document.getElementById("login-message"),"Connexion en cours…");
-  const {data,error}=await db.auth.signInWithPassword({email:document.getElementById("email").value,password:document.getElementById("password").value});
-  if(error){show(document.getElementById("login-message"),"Erreur : "+error.message);return;}await openDashboard(data.user);
-});
-document.getElementById("logout-button").addEventListener("click",async()=>{await db.auth.signOut();dashboard.classList.add("admin-hidden");loginSection.classList.remove("admin-hidden");});
+if(integratedManager){
+  const openIntegratedManager=async()=>{
+    const {data,error}=await db.auth.getSession();
+    if(error){show(message,error.message);return;}
+    if(data?.session)await openDashboard(data.session.user);
+    else show(message,"Connecte-toi à l’administration Zeno Video pour gérer les annonces.");
+  };
+  db.auth.getSession().then(({data,error})=>{if(error)show(message,error.message);if(data?.session)openDashboard(data.session.user);});
+  window.addEventListener("zeno:announcement-manager-opened",openIntegratedManager);
+}else{
+  db.auth.getSession().then(({data,error})=>{if(error)show(document.getElementById("login-message"),error.message);if(data?.session)openDashboard(data.session.user);});
+  document.getElementById("login-form").addEventListener("submit",async event=>{
+    event.preventDefault();show(document.getElementById("login-message"),"Connexion en cours…");
+    const {data,error}=await db.auth.signInWithPassword({email:document.getElementById("email").value,password:document.getElementById("password").value});
+    if(error){show(document.getElementById("login-message"),"Erreur : "+error.message);return;}await openDashboard(data.user);
+  });
+  document.getElementById("logout-button").addEventListener("click",async()=>{await db.auth.signOut();dashboard.classList.add("admin-hidden");loginSection.classList.remove("admin-hidden");});
+}
 updateMediaFields();refreshOneDriveHelper();
+})();
