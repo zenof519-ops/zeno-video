@@ -229,12 +229,13 @@ async function loadVideos() {
       for (const announcement of announcements) {
         const linked = byAnnouncement.get(announcement.id);
         const isVideoAnnouncement = announcement.media_type === "video";
-        const isReplaced = Boolean(linked) && (!isVideoAnnouncement || !announcement.video_url);
+        // Une vidéo liée et publiée remplace toujours l'annonce, même si celle-ci conserve une ancienne URL d'aperçu.
+        const isReplaced = Boolean(linked);
         const url = isReplaced
           ? "watch.html?v=10&a=" + encodeURIComponent(announcement.id)
           : "announcement.html?id=" + encodeURIComponent(announcement.id);
         const label = isReplaced ? "DISPONIBLE" : "À VENIR";
-        makeCard(announcement.title, announcement.description, announcement.cover_url, url, label, isReplaced ? linked : null, isVideoAnnouncement && !isReplaced ? "video-announcement" : "normal");
+        makeCard(announcement.title, announcement.description, isReplaced ? (linked.thumbnail_url || announcement.cover_url) : announcement.cover_url, url, label, isReplaced ? linked : null, "normal");
       }
       for (const video of uncategorizedVideos) {
         const url = video.announcement_id ? "watch.html?v=10&a=" + encodeURIComponent(video.announcement_id) : "watch.html?v=10&id=" + encodeURIComponent(video.id);
