@@ -3016,6 +3016,37 @@ async function getR2FileFingerprint(file) {
   return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
+function getR2ObjectKeyFromMediaUrl(value) {
+  try {
+    const parsed = new URL(String(value || ""));
+    if (parsed.hostname.toLowerCase() !== "zeno-video-media.zenof519.workers.dev") return null;
+    const prefix = "/media/";
+    if (!parsed.pathname.startsWith(prefix)) return null;
+    const encodedSegments = parsed.pathname.slice(prefix.length).split("/");
+    const key = encodedSegments.map(segment => decodeURIComponent(segment)).join("/");
+    return key && !key.includes("..") ? key : null;
+  } catch {
+    return null;
+  }
+}
+
+function assertEpisodeMediaIsIndependentFromAnnouncement(announcement, episodePlaybackUrl, episodeProvider) {
+  if (!announcement || announcement.media_type !== "video") return;
+
+  const announcementKey = getR2ObjectKeyFromMediaUrl(announcement.video_url);
+  const episodeKey = getR2ObjectKeyFromMediaUrl(episodePlaybackUrl);
+
+  if (announcement.video_provider === "r2" && episodeProvider === "r2" && (!announcementKey || !episodeKey)) {
+    throw new Error("Impossible de vérifier l'identité des deux fichiers R2. L'épisode n'a pas été enregistré. Vérifie l'annonce et téléverse le fichier propre de l'épisode.");
+  }
+  if (announcementKey && episodeKey && announcementKey === episodeKey) {
+    throw new Error("La vidéo de l'épisode pointe vers le même objet R2 que l'annonce. L'épisode n'a pas été enregistré : téléverse un fichier distinct pour l'épisode.");
+  }
+  if (announcement.video_url && episodePlaybackUrl && announcement.video_url === episodePlaybackUrl) {
+    throw new Error("La vidéo de l'épisode utilise exactement le même lien que l'annonce. L'épisode n'a pas été enregistré : choisis un média distinct.");
+  }
+}
+
 async function uploadToR2(file) {
   const { data: sessionData, error: sessionError } = await db.auth.getSession();
   const session = sessionData?.session;
@@ -3036,7 +3067,8 @@ async function uploadToR2(file) {
   // IndexedDB conserve l'identifiant multipart et les ETags, jamais le contenu du fichier.
   // Après fermeture/rechargement, il suffit de sélectionner à nouveau exactement le même fichier.
   const fingerprint = await getR2FileFingerprint(file);
-  const fileId = [file.name, file.size, file.lastModified, fingerprint].join("|");
+  // Une session d'épisode ne doit jamais reprendre le multipart créé dans Gestion des annonces.
+  const fileId = ["episode", file.name, file.size, file.lastModified, fingerprint].join("|");
   const openResumeDb = () => new Promise((resolve, reject) => {
     if (!window.indexedDB) return reject(new Error("Ce navigateur ne permet pas la sauvegarde de reprise R2. Utilise un navigateur Android récent."));
     const request = window.indexedDB.open("zeno-video-r2-resume", 1);
@@ -3071,14 +3103,14 @@ async function uploadToR2(file) {
   try {
     state = await readResume();
     if (state) {
-      if (!state.key || !state.uploadId || state.fileId !== fileId) {
+      if (!state.key || !state.uploadId || state.fileId !== fileId || state.scope !== "episode" || state.fingerprint !== fingerprint) {
         throw new Error("Une ancienne session R2 existe pour ce fichier, mais ses informations sont incomplètes. Elle a été conservée ; aucun nouvel envoi n'a été lancé.");
       }
       isResuming = true;
     } else {
       const savedUploads = await readAllResumes();
       const pendingUploads = savedUploads.filter(item =>
-        item && item.fileId && item.key && item.uploadId && Array.isArray(item.parts)
+        item && item.scope === "episode" && item.fileId && item.key && item.uploadId && Array.isArray(item.parts)
       );
       const matchingUploads = pendingUploads.filter(item =>
         item.filename === file.name && Number(item.size) === file.size &&
@@ -3107,7 +3139,7 @@ async function uploadToR2(file) {
         if (!window.confirm(prompt)) {
           throw new Error("Ancienne session R2 conservée. Aucun nouvel envoi n'a été lancé.");
         }
-        state = { ...previous, fileId, lastModified: file.lastModified };
+        state = { ...previous, scope: "episode", fileId, lastModified: file.lastModified, fingerprint };
         await saveResume(state);
         if (previous.fileId !== fileId) await deleteResume(previous.fileId);
         isResuming = true;
@@ -3153,14 +3185,14 @@ async function uploadToR2(file) {
     }
     const count = Math.ceil(file.size / created.partSize);
     if (count < 1 || count > 10000 || created.partCount !== count) throw new Error("Le nombre de parties du téléversement R2 est invalide.");
-    state = { fileId, filename: file.name, size: file.size, lastModified: file.lastModified, fingerprint,
+    state = { scope: "episode", fileId, filename: file.name, size: file.size, lastModified: file.lastModified, fingerprint,
       key: created.key, uploadId: created.uploadId, partSize: created.partSize, partCount: count,
       parts: [], createdAt: Date.now(), updatedAt: Date.now() };
     try { await saveResume(state); }
     catch (error) { throw new Error("L'envoi n'a pas commencé : impossible d'enregistrer son identifiant de reprise sur cet appareil. " + (error.message || String(error))); }
   }
 
-  if (state.filename !== file.name || state.size !== file.size || state.lastModified !== file.lastModified) {
+  if (state.scope !== "episode" || state.filename !== file.name || state.size !== file.size || state.lastModified !== file.lastModified || state.fingerprint !== fingerprint) {
     throw new Error("Le fichier sélectionné ne correspond pas à l'envoi interrompu. Sélectionne exactement le même fichier pour reprendre.");
   }
   const partCount = Math.ceil(file.size / state.partSize);
@@ -3515,10 +3547,6 @@ videoForm.addEventListener("submit", async (event) => {
       coverAlreadyUploaded = true;
     }
 
-    if (selectedAnnouncementId && selectedAnnouncement?.media_type === "video") {
-      await releaseVideoAnnouncementLink(selectedAnnouncementId, editingId);
-    }
-
     if (provider === "cloudinary") {
       if (selectedFile) {
         let fileToUpload = selectedFile;
@@ -3635,6 +3663,9 @@ videoForm.addEventListener("submit", async (event) => {
           }
         }
 
+        if (selectedAnnouncementId && selectedAnnouncement?.media_type === "video") {
+          await releaseVideoAnnouncementLink(selectedAnnouncementId, editingId);
+        }
         showMessage(videoMessage, "Préparation de l'envoi sécurisé vers Mux...");
         const { data: uploadInfo, error: uploadError } = await db.functions.invoke("mux-create-upload", {
           body: {
@@ -3687,6 +3718,13 @@ videoForm.addEventListener("submit", async (event) => {
       }
     } else {
       throw new Error("Hébergeur vidéo non pris en charge.");
+    }
+
+    if (!muxUploadStarted) {
+      assertEpisodeMediaIsIndependentFromAnnouncement(selectedAnnouncement, playbackUrl, provider);
+      if (selectedAnnouncementId && selectedAnnouncement?.media_type === "video") {
+        await releaseVideoAnnouncementLink(selectedAnnouncementId, editingId);
+      }
     }
 
     if (selectedCover && !coverAlreadyUploaded) {
