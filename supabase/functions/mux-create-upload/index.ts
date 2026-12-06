@@ -94,6 +94,7 @@ Deno.serve(async (req: Request) => {
   const thumbnailCloudinaryPublicId = payload.thumbnail_cloudinary_public_id ? String(payload.thumbnail_cloudinary_public_id) : null;
   const thumbnailImageKitFileId = payload.thumbnail_imagekit_file_id ? String(payload.thumbnail_imagekit_file_id) : null;
   const announcementId = payload.announcement_id ? String(payload.announcement_id) : null;
+  const categoryId = payload.category_id ? String(payload.category_id) : null;
   const sortOrder = Number.isInteger(payload.sort_order) && payload.sort_order >= 0 ? payload.sort_order : 1000000;
 
   if (!title || title.length > 200 || description.length > 5000) {
@@ -164,6 +165,7 @@ Deno.serve(async (req: Request) => {
     mux_playback_id: null,
     mux_status: "waiting",
     announcement_id: announcementId,
+    category_id: categoryId,
     sort_order: sortOrder
   });
 
