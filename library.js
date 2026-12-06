@@ -231,8 +231,9 @@ async function loadVideos() {
         const isVideoAnnouncement = announcement.media_type === "video";
         // Une vidéo liée et publiée remplace toujours l'annonce, même si celle-ci conserve une ancienne URL d'aperçu.
         const isReplaced = Boolean(linked);
+        // Ouvrir directement la vidéo publiée : l'annonce peut être masquée après remplacement.
         const url = isReplaced
-          ? "watch.html?v=10&a=" + encodeURIComponent(announcement.id)
+          ? "watch.html?v=10&id=" + encodeURIComponent(linked.id)
           : "announcement.html?id=" + encodeURIComponent(announcement.id);
         const label = isReplaced ? "DISPONIBLE" : "À VENIR";
         makeCard(announcement.title, announcement.description, isReplaced ? (linked.thumbnail_url || announcement.cover_url) : announcement.cover_url, url, label, isReplaced ? linked : null, "normal");
