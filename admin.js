@@ -1042,8 +1042,7 @@ async function releaseVideoAnnouncementLink(announcementId, currentVideoId = nul
     .eq("id", announcementId)
     .maybeSingle();
   if (announcementError) throw new Error("Impossible de vérifier l’annonce : " + announcementError.message);
-  if (announcement?.media_type !== "video") return;
-
+  // Toute annonce (photo ou vidéo) ne peut être remplacée que par une seule fiche vidéo.
   const { data: linkedVideo, error: linkedError } = await db
     .from("videos")
     .select("id,title,is_published")
@@ -3611,7 +3610,7 @@ videoForm.addEventListener("submit", async (event) => {
             thumbnail_cloudinary_public_id: thumbnailCloudinaryPublicId,
             thumbnail_imagekit_file_id: thumbnailImageKitFileId,
             announcement_id: selectedAnnouncementId,
-            sort_order: getNextVideoSortOrder(selectedAnnouncementId ? null : (categorySelect.value || null))
+            sort_order: getNextVideoSortOrder(categorySelect.value || null)
           }
         });
 
@@ -3686,7 +3685,7 @@ videoForm.addEventListener("submit", async (event) => {
       description: selectedAnnouncement?.description || description,
       provider,
       announcement_id: selectedAnnouncementId,
-      category_id: selectedAnnouncementId ? null : (categorySelect.value || null),
+      category_id: categorySelect.value || null,
       cloudinary_public_id: publicId,
       playback_url: playbackUrl,
       download_url: downloadUrl,
@@ -3702,7 +3701,7 @@ videoForm.addEventListener("submit", async (event) => {
     };
 
     if (editingId && editingVideo) {
-      const destinationCategoryId = selectedAnnouncementId ? null : (categorySelect.value || null);
+      const destinationCategoryId = categorySelect.value || null;
       if (destinationCategoryId !== (editingVideo.category_id || null)) {
         videoData.sort_order = getNextVideoSortOrder(destinationCategoryId, editingVideo.id);
       }
@@ -3716,7 +3715,7 @@ videoForm.addEventListener("submit", async (event) => {
       result = await db.from("videos").insert({
         ...videoData,
         is_published: !selectedAnnouncementId,
-        sort_order: getNextVideoSortOrder(selectedAnnouncementId ? null : (categorySelect.value || null))
+        sort_order: getNextVideoSortOrder(categorySelect.value || null)
       });
     }
 
@@ -3799,8 +3798,8 @@ async function togglePublication(video) {
       await loadAdminAnnouncements();
       return;
     }
-    if (linkedAnnouncement?.media_type === "video") {
-      // Masquer le placeholder public : video_url est obligatoire pour les annonces vidéo.
+    if (linkedAnnouncement) {
+      // Une annonce photo ou vidéo est remplacée par la fiche vidéo publiée.
       const { error: hideAnnouncementError } = await db
         .from("video_announcements")
         .update({ is_visible: false, updated_at: new Date().toISOString() })
