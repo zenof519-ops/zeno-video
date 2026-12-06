@@ -9,6 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mux/upchunk@3" defer></script>
   <script src="admin.js?v=83" defer></script>
+  <script src="announcement-admin.js?v=11" defer></script>
   <script src="admin-navigation.js?v=1" defer></script>
   <script src="zeno-enhancements.js?v=4" defer></script>
 <style id="admin-navigation-styles">
@@ -198,6 +199,124 @@
         <div id="admin-announcement-list"></div>
       </section>
 
+
+      <section id="announcement-manager" class="announcement-manager">
+        <div class="cover-help">Crée une annonce photo seule ou une annonce vidéo avec sa couverture. Les annonces et leurs médias sont gérés ici, dans la même page d’administration.</div>
+        <div class="section-title"><h3>Nouvelle annonce</h3></div>
+        <section class="admin-panel">
+                <form id="announcement-manager-announcement-form" class="admin-form">
+                  <label>Titre<input id="announcement-manager-title" type="text" maxlength="200" required></label>
+                  <label>Description<textarea id="announcement-manager-description" maxlength="5000"></textarea></label>
+                  <label>Date et heure prévues (facultatif)<input id="announcement-manager-scheduled" type="datetime-local"></label>
+                  <label>Format de l’annonce
+                    <select id="announcement-manager-media-type"><option value="photo" selected>Photo seule</option><option value="video">Vidéo avec couverture</option></select>
+                  </label>
+                  <label>Image de l’annonce (photo seule ou couverture vidéo)
+                    <input id="announcement-manager-cover-file" type="file" accept="image/jpeg,image/png,image/webp">
+                  </label>
+                  <label>Hébergeur de l’image
+                    <select id="announcement-manager-cover-provider">
+                      <option value="cloudinary" selected>Cloudinary</option>
+                      <option value="imagekit">ImageKit</option>
+                    </select>
+                  </label>
+                  <p class="cover-help">Choisis indépendamment où héberger cette image. ImageKit Free accepte les images jusqu’à 25 Mo. Ce choix concerne la photo ou la couverture, pas la vidéo.</p>
+                  <img id="announcement-manager-cover-preview" class="admin-hidden" alt="Aperçu de la couverture" style="width:100%;max-width:300px;max-height:220px;object-fit:contain;border-radius:12px">
+                  <button id="announcement-manager-recrop-cover-current" type="button" class="alt" disabled>Recadrer la couverture actuelle</button>
+                  <div id="announcement-manager-video-fields" class="admin-hidden">
+                    <div class="admin-panel">
+                      <h3>1. Choisir l’hébergeur vidéo</h3>
+                      <label>Hébergeur
+                        <select id="announcement-manager-video-provider">
+                          <option value="cloudinary">Cloudinary — téléversement direct</option>
+                          <option value="mux">Mux — téléversement direct et reprenable</option>
+                          <option value="vioo">Vioo — lecteur intégré</option>
+                          <option value="dropbox">Dropbox — lien de partage</option>
+                          <option value="onedrive">OneDrive — lecteur intégré</option>
+                          <option value="deepstorage">DeepStorage — téléversement API</option>
+                          <option value="bunny">Bunny Stream — lecteur adaptatif</option>
+                          <option value="r2">Cloudflare R2 — stockage direct Zeno</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div id="announcement-manager-cloudinary-fields" class="admin-panel">
+                      <h3>Cloudinary</h3>
+                      <label>Fichier vidéo (MP4, MOV ou WebM)<input id="announcement-manager-cloudinary-file" type="file" accept="video/mp4,video/quicktime,video/webm"></label>
+                      <label>Qualité d’envoi
+                        <select id="announcement-manager-upload-quality"><option value="original" selected>Qualité originale</option><option value="480p">Optimiser en 480p sur ce téléphone</option></select>
+                      </label>
+                      <p class="cover-help">Les fichiers de plus de 6 Mo sont envoyés par morceaux avec reprise en cas de coupure. La compression 480p est facultative.</p>
+                      <label>Identifiant public Cloudinary ou URL HTTPS (si déjà hébergée)<input id="announcement-manager-cloudinary-source" type="text" placeholder="Identifiant public ou URL Cloudinary"></label>
+                    </div>
+                    <div id="announcement-manager-mux-fields" class="admin-panel admin-hidden">
+                      <h3>Mux</h3>
+                      <label>Fichier vidéo à envoyer sur Mux (MP4, MOV ou WebM)<input id="announcement-manager-mux-file" type="file" accept="video/mp4,video/quicktime,video/webm"></label>
+                      <p id="announcement-manager-mux-status" class="cover-help">Envoi direct depuis ton téléphone vers Mux, avec reprise automatique si la connexion est interrompue. Limite de ce formulaire : 1 Go.</p>
+                      <a class="btn alt" href="https://dashboard.mux.com/" target="_blank" rel="noopener noreferrer">Ouvrir Mux ↗</a>
+                    </div>
+                    <div id="announcement-manager-vioo-fields" class="admin-panel admin-hidden">
+                      <h3>Vioo</h3>
+                      <label>Identifiant ou URL du lecteur Vioo<input id="announcement-manager-vioo-source" type="text" placeholder="Identifiant ou https://vioo.cc/embed/..."></label>
+                      <a class="btn alt" href="https://vioo.cc/" target="_blank" rel="noopener noreferrer">Ouvrir Vioo pour héberger la vidéo ↗</a>
+                      <p class="cover-help">Téléverse la vidéo sur Vioo, puis colle ici l’identifiant ou le lien de son lecteur.</p>
+                    </div>
+                    <div id="announcement-manager-dropbox-fields" class="admin-panel admin-hidden">
+                      <h3>Dropbox</h3>
+                      <label>Lien de partage Dropbox du fichier vidéo<input id="announcement-manager-dropbox-source" type="url" inputmode="url" placeholder="https://www.dropbox.com/scl/fi/..."></label>
+                      <a class="btn alt" href="https://www.dropbox.com/" target="_blank" rel="noopener noreferrer">Ouvrir Dropbox pour héberger la vidéo ↗</a>
+                      <p class="cover-help">Téléverse le fichier sur Dropbox, crée un lien de partage en lecture seule, puis colle-le ici. Zeno le convertira pour son lecteur.</p>
+                    </div>
+                    <div id="announcement-manager-onedrive-fields" class="admin-panel admin-hidden">
+                      <h3>OneDrive</h3>
+                      <label>Lien d’intégration du lecteur OneDrive<input id="announcement-manager-onedrive-source" type="url" inputmode="url" placeholder="Colle ici le véritable lien Embed"></label>
+                      <div id="announcement-manager-onedrive-helper" class="admin-panel" aria-live="polite">
+                        <p id="announcement-manager-onedrive-helper-message" class="cover-help">Colle ton lien OneDrive. S’il s’agit du lien de partage classique, le bouton t’aidera à le convertir en lien Embed.</p>
+                        <button id="announcement-manager-onedrive-chatgpt-button" type="button" class="alt">Copier le lien et ouvrir ChatGPT</button>
+                      </div>
+                      <a class="btn alt" href="https://onedrive.live.com/" target="_blank" rel="noopener noreferrer">Ouvrir OneDrive pour héberger la vidéo ↗</a>
+                      <p class="cover-help">Téléverse la vidéo sur OneDrive, copie son lien de partage puis convertis-le en véritable lien d’intégration (Embed). Le lecteur de l’annonce utilisera ce lien Embed.</p>
+                    </div>
+                    <div id="announcement-manager-deepstorage-fields" class="admin-panel admin-hidden">
+                      <h3>DeepStorage</h3>
+                      <label>Fichier vidéo à envoyer sur DeepStorage (MP4, MOV ou WebM)<input id="announcement-manager-deepstorage-file" type="file" accept="video/mp4,video/quicktime,video/webm"></label>
+                      <label>URL HTTPS déjà hébergée (facultatif)<input id="announcement-manager-deepstorage-source" type="url" inputmode="url" placeholder="https://..."></label>
+                      <p id="announcement-manager-deepstorage-status" class="admin-message status-pending" aria-live="polite">Vérification de l’accès API DeepStorage…</p>
+                      <p class="cover-help">Si l’API Pro est active, le fichier est envoyé directement depuis ton téléphone avec transfert reprenable. Sinon, choisis un autre hébergeur.</p>
+                    </div>
+                    <div id="announcement-manager-bunny-fields" class="admin-panel admin-hidden">
+                      <h3>Bunny Stream</h3>
+                      <label>Identifiant de la vidéo Bunny Stream<input id="announcement-manager-bunny-source" type="text" placeholder="fbea9276-bb64-4da6-b0fa-fa16bbb7cad4" autocomplete="off"></label>
+                      <label>Lien direct de téléchargement MP4 (facultatif)<input id="announcement-manager-bunny-download-source" type="url" inputmode="url" placeholder="https://…b-cdn.net/…/play_1080p.mp4"></label>
+                      <p class="cover-help">La vidéo doit déjà être téléversée et traitée dans la bibliothèque Bunny de Zeno Video (811150). Le téléchargement reste facultatif : sans URL MP4 directe, aucun bouton Télécharger ne sera affiché.</p>
+                      <a class="btn alt" href="https://dash.bunny.net/stream" target="_blank" rel="noopener noreferrer">Ouvrir Bunny Stream ↗</a>
+                    </div>
+                    <div id="announcement-manager-r2-fields" class="admin-panel admin-hidden">
+                      <h3>Cloudflare R2</h3>
+                      <label>Fichier vidéo à envoyer sur R2 (MP4, MOV, WebM ou MKV)<input id="announcement-manager-r2-file" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mkv"></label>
+                      <p id="announcement-manager-r2-status" class="admin-message status-pending" aria-live="polite">Envoi sécurisé disponible après activation du Worker R2.</p>
+                      <p class="cover-help">Envoi multipart authentifié par morceaux de 8 Mio, avec sauvegarde de reprise sur cet appareil. Limite actuelle : 500 Mio par fichier. Après interruption, sélectionne le même fichier pour reprendre. La lecture et le téléchargement seront assurés par le Worker Zeno.</p>
+                    </div>
+                  </div>
+                  <button id="announcement-manager-save-button" type="submit">Publier l’annonce</button>
+                  <button id="announcement-manager-cancel-button" type="button" class="alt admin-hidden">Annuler la modification</button>
+                </form>
+                <p id="announcement-manager-form-message" class="admin-message" aria-live="polite"></p>
+              </section>
+              <section class="admin-panel">
+                <div class="section-title"><h2>Mes annonces</h2><span id="announcement-manager-count"></span></div>
+                <div id="announcement-manager-announcement-list"></div>
+              </section>
+        
+        <div id="announcement-manager-cover-crop-modal" class="cover-crop-modal admin-hidden" role="dialog" aria-modal="true" aria-labelledby="announcement-manager-cover-crop-title">
+            <section class="cover-crop-dialog">
+              <h2 id="announcement-manager-cover-crop-title">Recadrer la couverture</h2>
+              <p>Fais glisser l'image pour choisir la zone visible. Utilise le curseur pour zoomer ou dézoomer.</p>
+              <div id="announcement-manager-cover-crop-viewport" class="cover-crop-viewport"><img id="announcement-manager-cover-crop-image" alt="Image en cours de recadrage" draggable="false"><span class="cover-crop-guide" aria-hidden="true"></span></div>
+              <label class="cover-crop-zoom-label" for="announcement-manager-cover-crop-zoom">Zoom</label><input id="announcement-manager-cover-crop-zoom" type="range" min="1" max="3" step="0.01" value="1">
+              <div class="admin-actions cover-crop-actions"><button id="announcement-manager-cover-crop-cancel" type="button" class="alt">Annuler</button><button id="announcement-manager-cover-crop-apply" type="button">Valider le cadrage</button></div>
+            </section>
+          </div>
+      </section>
       <section class="admin-panel" id="category-management">
         <div class="section-title">
           <h2>Gestion des catégories</h2>
