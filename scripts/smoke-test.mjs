@@ -106,6 +106,7 @@ const checks = [
   ['PostHog : clic de téléchargement capturé sans bloquer le lien natif', read('watch.js').includes('captureAnalytics("video_download_requested"') && read('watch.js').includes('transport: "sendBeacon"') && read('watch.js').includes('downloadButton.addEventListener("click", () => {') && !read('watch.js').includes('downloadButton.addEventListener("click", event => { event.preventDefault()') && !read('watch.js').includes('window.open(destination')],
   ['Lecteur : script conservé et cache actualisé', /watch\.js\?v=\d+/.test(watch)],
   ['Lecteur : lecture par identifiant URL', read('watch.js').includes('location.search')],
+  ['Bibliothèque : les vidéos liées à une annonce ouvrent directement leur identifiant', read('library.js').includes('const url = "watch.html?v=10&id=" + encodeURIComponent(video.id)') && !read('library.js').includes('watch.html?v=10&a=')],
   ['Compteurs : lecteur et galerie utilisent la fonction Edge sécurisée', read('watch.js').includes('/functions/v1/video-counter') && read('library.js').includes('/functions/v1/video-counter')],
   ['Compteurs : anciennes RPC publiques retirées du JavaScript', !read('watch.js').includes('/rest/v1/rpc/register_video_') && !read('library.js').includes('/rest/v1/rpc/register_video_')],
   ['Sécurité : limitation par IP hachée côté serveur', videoCounterFunction.includes('HMAC') && videoCounterFunction.includes('SUPABASE_SERVICE_ROLE_KEY') && videoCounterMigration.includes('THEN 120 ELSE 30 END')],
