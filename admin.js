@@ -3747,27 +3747,6 @@ videoForm.addEventListener("submit", async (event) => {
       );
     }
 
-    // Une vidéo associée à une annonce doit aussi remplacer son URL d'aperçu public.
-    // Sans cette synchronisation, la fiche publique continue de lire l'ancien fichier.
-    if (selectedAnnouncementId && selectedAnnouncement?.media_type === "video" && provider !== "mux") {
-      const { error: announcementSyncError } = await db
-        .from("video_announcements")
-        .update({
-          video_provider: provider,
-          video_url: playbackUrl,
-          video_download_url: downloadUrl || playbackUrl,
-          updated_at: new Date().toISOString()
-        })
-        .eq("id", selectedAnnouncementId);
-
-      if (announcementSyncError) {
-        throw new Error(
-          "La vidéo est enregistrée, mais l'annonce n'a pas été synchronisée : " +
-          announcementSyncError.message
-        );
-      }
-    }
-
     const successMessage = (editingId ? "Vidéo modifiée avec succès !" : "Vidéo ajoutée avec succès !") + coverWarning;
     showMessage(videoMessage, successMessage);
     resetVideoForm();
@@ -3821,12 +3800,13 @@ async function togglePublication(video) {
       return;
     }
     if (linkedAnnouncement?.media_type === "video") {
-      const { error: clearPreviewError } = await db
+      // Masquer le placeholder public : video_url est obligatoire pour les annonces vidéo.
+      const { error: hideAnnouncementError } = await db
         .from("video_announcements")
-        .update({ video_url: null, updated_at: new Date().toISOString() })
+        .update({ is_visible: false, updated_at: new Date().toISOString() })
         .eq("id", linkedAnnouncement.id);
-      if (clearPreviewError) {
-        showMessage(videoMessage, "Vidéo publiée, mais l’aperçu de l’annonce n’a pas pu être remplacé : " + clearPreviewError.message);
+      if (hideAnnouncementError) {
+        showMessage(videoMessage, "Vidéo publiée, mais l’annonce n’a pas pu être masquée : " + hideAnnouncementError.message);
         await loadAdminVideos();
         await loadAdminAnnouncements();
         return;
