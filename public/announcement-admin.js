@@ -802,6 +802,23 @@ function getR2ContentType(file) {
   return file.type || "application/octet-stream";
 }
 
+async function getAnnouncementR2FileFingerprint(file) {
+  if (!globalThis.crypto?.subtle) {
+    throw new Error("Ce navigateur ne permet pas de vérifier l'identité du fichier avant l'envoi R2.");
+  }
+  // Empreinte de tous les octets par blocs, sans charger le fichier entier en mémoire.
+  const chunkSize = 8 * 1024 * 1024;
+  const chunkHashes = [];
+  for (let offset = 0; offset < file.size; offset += chunkSize) {
+    const chunk = await file.slice(offset, Math.min(offset + chunkSize, file.size)).arrayBuffer();
+    chunkHashes.push(new Uint8Array(await crypto.subtle.digest("SHA-256", chunk)));
+  }
+  const combined = new Uint8Array(chunkHashes.length * 32);
+  chunkHashes.forEach((hash, index) => combined.set(hash, index * 32));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", combined));
+  return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 async function uploadAnnouncementToR2(file) {
   const { data: sessionData, error: sessionError } = await db.auth.getSession();
   const session = sessionData?.session;
@@ -821,7 +838,8 @@ async function uploadAnnouncementToR2(file) {
 
   // IndexedDB conserve l'identifiant multipart et les ETags, jamais le contenu du fichier.
   // Après fermeture/rechargement, il suffit de sélectionner à nouveau exactement le même fichier.
-  const fileId = ["announcement", file.name, file.size, file.lastModified].join("|");
+  const fingerprint = await getAnnouncementR2FileFingerprint(file);
+  const fileId = ["announcement", file.name, file.size, file.lastModified, fingerprint].join("|");
   const openResumeDb = () => new Promise((resolve, reject) => {
     if (!window.indexedDB) return reject(new Error("Ce navigateur ne permet pas la sauvegarde de reprise R2. Utilise un navigateur Android récent."));
     const request = window.indexedDB.open("zeno-video-r2-resume", 1);
@@ -856,7 +874,7 @@ async function uploadAnnouncementToR2(file) {
   try {
     state = await readResume();
     if (state) {
-      if (!state.key || !state.uploadId || state.fileId !== fileId) {
+      if (!state.key || !state.uploadId || state.fileId !== fileId || state.fingerprint !== fingerprint) {
         throw new Error("Une ancienne session R2 existe pour ce fichier, mais ses informations sont incomplètes. Elle a été conservée ; aucun nouvel envoi n'a été lancé.");
       }
       isResuming = true;
@@ -866,7 +884,8 @@ async function uploadAnnouncementToR2(file) {
         item && item.scope === "announcement" && item.fileId && item.key && item.uploadId && Array.isArray(item.parts)
       );
       const matchingUploads = pendingUploads.filter(item =>
-        item.filename === file.name && Number(item.size) === file.size
+        item.filename === file.name && Number(item.size) === file.size &&
+        item.fingerprint === fingerprint
       );
 
       if (matchingUploads.length > 1) {
@@ -891,7 +910,7 @@ async function uploadAnnouncementToR2(file) {
         if (!window.confirm(prompt)) {
           throw new Error("Ancienne session R2 conservée. Aucun nouvel envoi n'a été lancé.");
         }
-        state = { ...previous, fileId, lastModified: file.lastModified };
+        state = { ...previous, fileId, lastModified: file.lastModified, fingerprint };
         await saveResume(state);
         if (previous.fileId !== fileId) await deleteResume(previous.fileId);
         isResuming = true;
@@ -937,14 +956,14 @@ async function uploadAnnouncementToR2(file) {
     }
     const count = Math.ceil(file.size / created.partSize);
     if (count < 1 || count > 10000 || created.partCount !== count) throw new Error("Le nombre de parties du téléversement R2 est invalide.");
-    state = { scope: "announcement", fileId, filename: file.name, size: file.size, lastModified: file.lastModified,
+    state = { scope: "announcement", fileId, filename: file.name, size: file.size, lastModified: file.lastModified, fingerprint,
       key: created.key, uploadId: created.uploadId, partSize: created.partSize, partCount: count,
       parts: [], createdAt: Date.now(), updatedAt: Date.now() };
     try { await saveResume(state); }
     catch (error) { throw new Error("L'envoi n'a pas commencé : impossible d'enregistrer son identifiant de reprise sur cet appareil. " + (error.message || String(error))); }
   }
 
-  if (state.filename !== file.name || state.size !== file.size || state.lastModified !== file.lastModified) {
+  if (state.filename !== file.name || state.size !== file.size || state.lastModified !== file.lastModified || state.fingerprint !== fingerprint) {
     throw new Error("Le fichier sélectionné ne correspond pas à l'envoi interrompu. Sélectionne exactement le même fichier pour reprendre.");
   }
   const partCount = Math.ceil(file.size / state.partSize);
