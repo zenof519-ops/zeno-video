@@ -8,10 +8,10 @@
     const take = node => { if(node && node.parentElement===dashboard && !used.has(node)){used.add(node);return node;} return null; };
     const id = name => take(document.getElementById(name));
     const panel = name => take(document.getElementById(name)?.closest("section"));
+    // L’ancien formulaire simple reste masqué dans le DOM pour préserver les sélecteurs utilisés par le formulaire vidéo.
+    const legacyAnnouncementPanel = panel("announcement-form");
+    legacyAnnouncementPanel?.classList.add("admin-hidden");
     const pages = [
-      // L’ancien formulaire simple reste masqué dans le DOM pour préserver les sélecteurs utilisés par le formulaire vidéo.
-      const legacyAnnouncementPanel = panel("announcement-form");
-      legacyAnnouncementPanel?.classList.add("admin-hidden");
       {id:"overview",title:"Tableau de bord",desc:"Vue générale, statistiques et maintenance du samedi.",nodes:[id("weekly-maintenance-panel"),take(dashboard.querySelector(":scope > .stats-panel"))]},
       {id:"announcements",title:"Créer une annonce à venir",desc:"Créer et gérer les annonces photo ou vidéo avec leur couverture.",nodes:[id("announcement-manager")]},
       {id:"videos",title:"Gestion des vidéos",desc:"Ajouter, modifier, publier, classer et gérer les vidéos.",nodes:[panel("video-form"),panel("admin-video-list")]},
