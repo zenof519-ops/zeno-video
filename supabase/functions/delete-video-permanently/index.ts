@@ -85,6 +85,18 @@ function cloudinaryVideoPublicId(urlValue: string) {
   try { return decodeURIComponent(joined); } catch { return joined; }
 }
 
+function muxPlaybackIdFromUrl(value: string) {
+  try {
+    const url = new URL(value);
+    if (!["stream.mux.com", "player.mux.com", "image.mux.com"].includes(url.hostname)) return null;
+    const segment = url.pathname.split("/").filter(Boolean)[0] || "";
+    const playbackId = segment.replace(/\.(m3u8|mp4|jpg|jpeg|png|webp)$/i, "");
+    return /^[A-Za-z0-9_-]{10,}$/.test(playbackId) ? playbackId : null;
+  } catch {
+    return null;
+  }
+}
+
 function cloudinaryImagePublicId(urlValue: string) {
   const url = new URL(urlValue);
   const marker = "/image/upload/";
@@ -331,8 +343,8 @@ Deno.serve(async (req: Request) => {
     let videoAssetResult = "aucun fichier vidéo séparé à supprimer";
 
     if (announcement.media_type === "video" && announcementVideoUrl) {
-      // Une URL déjà utilisée par une fiche vidéo ne doit jamais être supprimée ici.
-      const { data: videoReferences, error: videoReferencesError } = await supabase
+      // Une ressource encore utilisée par un épisode ne doit jamais être supprimée chez l'hébergeur.
+      const { data: exactVideoReferences, error: videoReferencesError } = await supabase
         .from("videos")
         .select("id")
         .eq("playback_url", announcementVideoUrl)
@@ -340,16 +352,24 @@ Deno.serve(async (req: Request) => {
 
       if (videoReferencesError) {
         videoAssetResult = "fichier vidéo conservé : impossible de vérifier s’il est utilisé par une fiche vidéo";
-      } else if (videoReferences?.length) {
+        notes.push(videoReferencesError.message);
+      } else if (exactVideoReferences?.length) {
         videoAssetResult = "fichier vidéo conservé car il est encore référencé par une fiche de la bibliothèque";
       } else if (announcementVideoProvider === "cloudinary") {
-        if (!cloudinaryApiKey || !cloudinaryApiSecret) {
-          videoAssetResult = "fichier Cloudinary non supprimé à distance (connexion de suppression non configurée)";
+        let publicId: string | null = null;
+        try { publicId = cloudinaryVideoPublicId(announcementVideoUrl); } catch { publicId = null; }
+        if (!publicId) {
+          videoAssetResult = "fichier Cloudinary conservé : identifiant impossible à déterminer avec certitude";
         } else {
-          let publicId: string | null = null;
-          try { publicId = cloudinaryVideoPublicId(announcementVideoUrl); } catch { publicId = null; }
-          if (!publicId) {
-            videoAssetResult = "fichier Cloudinary non supprimé : identifiant impossible à déterminer avec certitude";
+          const { data: cloudinaryReferences, error: cloudinaryReferencesError } = await supabase
+            .from("videos").select("id").eq("cloudinary_public_id", publicId).limit(1);
+          if (cloudinaryReferencesError) {
+            videoAssetResult = "fichier Cloudinary conservé : impossible de vérifier ses références";
+            notes.push(cloudinaryReferencesError.message);
+          } else if (cloudinaryReferences?.length) {
+            videoAssetResult = "fichier Cloudinary conservé car il est encore utilisé par une vidéo publiée";
+          } else if (!cloudinaryApiKey || !cloudinaryApiSecret) {
+            videoAssetResult = "fichier Cloudinary non supprimé à distance (connexion de suppression non configurée)";
           } else {
             try {
               videoAssetResult = "fichier Cloudinary : " + await deleteCloudinaryAsset(publicId, "video", cloudinaryApiKey, cloudinaryApiSecret);
@@ -362,16 +382,57 @@ Deno.serve(async (req: Request) => {
       } else if (announcementVideoProvider === "r2") {
         const key = r2ObjectKeyFromUrl(announcementVideoUrl);
         if (!key) {
-          videoAssetResult = "fichier R2 non supprimé : clé impossible à déterminer avec certitude";
+          videoAssetResult = "fichier R2 conservé : clé impossible à déterminer avec certitude";
         } else {
-          try { videoAssetResult = "fichier Cloudflare R2 : " + await deleteR2Object(key, authorization, publishableKey); }
-          catch (error) {
+          try {
+            videoAssetResult = "fichier Cloudflare R2 : " + await deleteR2Object(key, authorization, publishableKey);
+          } catch (error) {
             videoAssetResult = "fichier R2 conservé chez l’hébergeur après refus de suppression";
             notes.push(error instanceof Error ? error.message : String(error));
           }
         }
       } else if (announcementVideoProvider === "mux") {
-        videoAssetResult = "fichier Mux conservé : les assets Mux sont gérés par les fiches vidéo afin de ne pas supprimer une vidéo de bibliothèque";
+        const playbackId = muxPlaybackIdFromUrl(announcementVideoUrl);
+        if (!playbackId) {
+          videoAssetResult = "fichier Mux conservé : Playback ID impossible à identifier avec certitude";
+        } else if (!muxTokenId || !muxTokenSecret) {
+          videoAssetResult = "fichier Mux non supprimé à distance (connexion de suppression non configurée)";
+        } else {
+          try {
+            // Mux permet de retrouver l'asset propriétaire à partir du Playback ID.
+            const lookup = await fetch("https://api.mux.com/video/v1/playback-ids/" + encodeURIComponent(playbackId), {
+              headers: { Authorization: "Basic " + btoa(muxTokenId + ":" + muxTokenSecret) }
+            });
+            const lookupPayload = await lookup.json().catch(() => ({}));
+            if (!lookup.ok) throw new Error(lookupPayload?.error?.messages?.[0] || lookupPayload?.error?.message || "Mux HTTP " + lookup.status);
+            const asset = lookupPayload?.data?.object;
+            if (asset?.type !== "asset" || !asset?.id) {
+              videoAssetResult = "fichier Mux conservé : la ressource n’est pas un asset vidéo supprimable";
+            } else {
+              const { data: muxReferences, error: muxReferencesError } = await supabase
+                .from("videos").select("id").eq("mux_asset_id", asset.id).limit(1);
+              if (muxReferencesError) {
+                videoAssetResult = "fichier Mux conservé : impossible de vérifier ses références";
+                notes.push(muxReferencesError.message);
+              } else if (muxReferences?.length) {
+                videoAssetResult = "fichier Mux conservé car son asset est encore utilisé par un épisode de la bibliothèque";
+              } else {
+                const deletion = await fetch("https://api.mux.com/video/v1/assets/" + encodeURIComponent(String(asset.id)), {
+                  method: "DELETE",
+                  headers: { Authorization: "Basic " + btoa(muxTokenId + ":" + muxTokenSecret) }
+                });
+                if (deletion.status !== 204 && deletion.status !== 404) {
+                  const deletionPayload = await deletion.json().catch(() => ({}));
+                  throw new Error(deletionPayload?.error?.messages?.[0] || deletionPayload?.error?.message || "Mux HTTP " + deletion.status);
+                }
+                videoAssetResult = deletion.status === 404 ? "asset Mux déjà absent" : "asset Mux supprimé";
+              }
+            }
+          } catch (error) {
+            videoAssetResult = "fichier Mux conservé chez l’hébergeur après échec de suppression";
+            notes.push(error instanceof Error ? error.message : String(error));
+          }
+        }
       } else {
         videoAssetResult = "fichier vidéo conservé chez " + (announcementVideoProvider || "l’hébergeur externe") + " (suppression distante non disponible dans Zeno Video)";
       }
