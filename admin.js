@@ -2998,6 +2998,24 @@ function getR2ContentType(file) {
   return file.type || "application/octet-stream";
 }
 
+async function getR2FileFingerprint(file) {
+  if (!globalThis.crypto?.subtle) {
+    throw new Error("Ce navigateur ne permet pas de vérifier l'identité du fichier avant l'envoi R2.");
+  }
+  // Empreinte SHA-256 de chaque bloc, puis des empreintes assemblées :
+  // tous les octets du fichier participent sans charger le fichier entier en mémoire.
+  const chunkSize = 8 * 1024 * 1024;
+  const chunkHashes = [];
+  for (let offset = 0; offset < file.size; offset += chunkSize) {
+    const chunk = await file.slice(offset, Math.min(offset + chunkSize, file.size)).arrayBuffer();
+    chunkHashes.push(new Uint8Array(await crypto.subtle.digest("SHA-256", chunk)));
+  }
+  const combined = new Uint8Array(chunkHashes.length * 32);
+  chunkHashes.forEach((hash, index) => combined.set(hash, index * 32));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", combined));
+  return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 async function uploadToR2(file) {
   const { data: sessionData, error: sessionError } = await db.auth.getSession();
   const session = sessionData?.session;
@@ -3017,7 +3035,8 @@ async function uploadToR2(file) {
 
   // IndexedDB conserve l'identifiant multipart et les ETags, jamais le contenu du fichier.
   // Après fermeture/rechargement, il suffit de sélectionner à nouveau exactement le même fichier.
-  const fileId = [file.name, file.size, file.lastModified].join("|");
+  const fingerprint = await getR2FileFingerprint(file);
+  const fileId = [file.name, file.size, file.lastModified, fingerprint].join("|");
   const openResumeDb = () => new Promise((resolve, reject) => {
     if (!window.indexedDB) return reject(new Error("Ce navigateur ne permet pas la sauvegarde de reprise R2. Utilise un navigateur Android récent."));
     const request = window.indexedDB.open("zeno-video-r2-resume", 1);
@@ -3062,7 +3081,8 @@ async function uploadToR2(file) {
         item && item.fileId && item.key && item.uploadId && Array.isArray(item.parts)
       );
       const matchingUploads = pendingUploads.filter(item =>
-        item.filename === file.name && Number(item.size) === file.size
+        item.filename === file.name && Number(item.size) === file.size &&
+        item.fingerprint === fingerprint
       );
 
       if (matchingUploads.length > 1) {
@@ -3133,7 +3153,7 @@ async function uploadToR2(file) {
     }
     const count = Math.ceil(file.size / created.partSize);
     if (count < 1 || count > 10000 || created.partCount !== count) throw new Error("Le nombre de parties du téléversement R2 est invalide.");
-    state = { fileId, filename: file.name, size: file.size, lastModified: file.lastModified,
+    state = { fileId, filename: file.name, size: file.size, lastModified: file.lastModified, fingerprint,
       key: created.key, uploadId: created.uploadId, partSize: created.partSize, partCount: count,
       parts: [], createdAt: Date.now(), updatedAt: Date.now() };
     try { await saveResume(state); }
