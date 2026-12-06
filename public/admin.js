@@ -2200,7 +2200,8 @@ async function loadAdminVideos() {
   const libraryVideos = videos.filter(video => {
     if (!video.announcement_id) return true;
     const linkedAnnouncement = announcementsCache.find(item => item.id === video.announcement_id);
-    return linkedAnnouncement?.media_type !== "video";
+    // Une vidéo d'annonce publiée rejoint aussi la liste normale d'administration.
+    return linkedAnnouncement?.media_type !== "video" || video.is_published;
   });
 
   adminVideosCache = videos;
