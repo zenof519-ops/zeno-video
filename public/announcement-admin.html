@@ -9,6 +9,18 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mux/upchunk@3" defer></script>
   <script src="announcement-admin.js?v=10" defer></script>
+<style>
+html.announcement-embed body>header,html.announcement-embed .eyebrow,html.announcement-embed .admin-main>h1,html.announcement-embed .admin-main>.intro{display:none!important}
+html.announcement-embed .admin-main{max-width:none;margin:0;padding:12px}
+html.announcement-embed body{background:transparent}
+</style>
+<script>
+if(new URLSearchParams(location.search).has("embed")){
+ document.documentElement.classList.add("announcement-embed");
+ const report=()=>parent.postMessage({type:"zeno-announcement-frame-height",height:document.documentElement.scrollHeight},location.origin);
+ addEventListener("load",report);new ResizeObserver(report).observe(document.documentElement);
+}
+</script>
 </head>
 <body>
   <header><a class="brand" href="index.html"><b>Z</b> ZENO VIDEO</a><a href="admin.html">← Administration</a></header>
