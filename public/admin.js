@@ -1100,7 +1100,7 @@ async function permanentlyDeleteAnnouncement(item) {
 async function loadAdminAnnouncements() {
   const [{ data: announcements, error }, { data: linkedVideos, error: linkedError }] = await Promise.all([
     db.from("video_announcements").select("*").order("created_at", { ascending: false }),
-    db.from("videos").select("id,announcement_id,is_published,provider,mux_status").not("announcement_id", "is", null)
+    db.from("videos").select("id,title,announcement_id,is_published,provider,mux_status").not("announcement_id", "is", null)
   ]);
   if (error || linkedError) { announcementMessage.textContent = "Chargement des annonces impossible : " + (error || linkedError).message; return; }
   announcementsCache = announcements || [];
@@ -1113,7 +1113,9 @@ async function loadAdminAnnouncements() {
     option.textContent = item.title + (item.media_type === "video" ? " — annonce vidéo" : " — annonce photo") + (linked ? (item.media_type === "video" ? " — remplacer l’association actuelle" : " — déjà associée") : " — disponible"); option.disabled = Boolean(linked) && item.media_type !== "video" && editingVideo?.announcement_id !== item.id; announcementSelect.append(option);
     const card = document.createElement("article"); card.className = "admin-video";
     const title = document.createElement("h3"); title.textContent = item.title;
-    const status = document.createElement("p"); status.textContent = linked ? (linked.is_published ? "Vidéo publiée" : linked.provider === "mux" && linked.mux_status !== "ready" ? "Vidéo en préparation" : "Vidéo associée — en attente de publication") : "À venir";
+    const status = document.createElement("p");
+    const linkedStatus = !linked ? "À venir" : linked.is_published ? "Vidéo publiée" : linked.provider === "mux" && linked.mux_status !== "ready" ? "Vidéo en préparation" : "Vidéo associée — en attente de publication";
+    status.textContent = linked ? linkedStatus + " : " + linked.title : linkedStatus;
     const date = document.createElement("p"); date.textContent = item.scheduled_for ? "Sortie prévue : " + new Date(item.scheduled_for).toLocaleString("fr-FR") : "Date non définie";
     const actions = document.createElement("div"); actions.className = "admin-actions";
     const edit = document.createElement("button"); edit.textContent = "Modifier";
@@ -3742,6 +3744,27 @@ videoForm.addEventListener("submit", async (event) => {
       throw new Error(
         "Supabase a refusé l'enregistrement : " + result.error.message
       );
+    }
+
+    // Une vidéo associée à une annonce doit aussi remplacer son URL d'aperçu public.
+    // Sans cette synchronisation, la fiche publique continue de lire l'ancien fichier.
+    if (selectedAnnouncementId && selectedAnnouncement?.media_type === "video" && provider !== "mux") {
+      const { error: announcementSyncError } = await db
+        .from("video_announcements")
+        .update({
+          video_provider: provider,
+          video_url: playbackUrl,
+          video_download_url: downloadUrl || playbackUrl,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", selectedAnnouncementId);
+
+      if (announcementSyncError) {
+        throw new Error(
+          "La vidéo est enregistrée, mais l'annonce n'a pas été synchronisée : " +
+          announcementSyncError.message
+        );
+      }
     }
 
     const successMessage = (editingId ? "Vidéo modifiée avec succès !" : "Vidéo ajoutée avec succès !") + coverWarning;
