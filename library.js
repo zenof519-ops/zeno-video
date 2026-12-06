@@ -239,7 +239,7 @@ async function loadVideos() {
         makeCard(announcement.title, announcement.description, isReplaced ? (linked.thumbnail_url || announcement.cover_url) : announcement.cover_url, url, label, isReplaced ? linked : null, "normal");
       }
       for (const video of uncategorizedVideos) {
-        const url = video.announcement_id ? "watch.html?v=10&a=" + encodeURIComponent(video.announcement_id) : "watch.html?v=10&id=" + encodeURIComponent(video.id);
+        const url = "watch.html?v=10&id=" + encodeURIComponent(video.id);
         makeCard(video.title, video.description, video.thumbnail_url, url, "DISPONIBLE", video);
       }
     }
