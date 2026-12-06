@@ -1200,9 +1200,18 @@ announcementSelect.addEventListener("change", () => {
   if (!item) return;
   document.getElementById("video-name").value = item.title;
   document.getElementById("video-description").value = item.description || "";
+
+  // L'annonce propose sa couverture par défaut, sans verrouiller le choix de l'administrateur.
+  // On efface une éventuelle image choisie avant le changement d'annonce pour que l'aperçu
+  // corresponde toujours à la couverture réellement présélectionnée.
+  coverFileInput.value = "";
+  croppedCoverFiles.delete(coverFileInput);
   currentThumbnailUrl = item.cover_url || null;
-  if (currentThumbnailUrl) displayCoverPreview(currentThumbnailUrl, "Couverture de l'annonce");
-  else clearCoverPreview();
+  if (currentThumbnailUrl) {
+    displayCoverPreview(currentThumbnailUrl, "Couverture proposée par l'annonce — tu peux la remplacer");
+  } else {
+    clearCoverPreview();
+  }
 });
 
 function resetVideoForm() {
@@ -3320,7 +3329,6 @@ videoForm.addEventListener("submit", async (event) => {
   const selectedCover = getCroppedCoverFile(coverFileInput);
   const selectedAnnouncementId = announcementSelect.value || null;
   const selectedAnnouncement = selectedAnnouncementId ? announcementsCache.find(item => item.id === selectedAnnouncementId) : null;
-  if (selectedAnnouncement) currentThumbnailUrl = selectedAnnouncement.cover_url || currentThumbnailUrl;
   let publicId = provider === "cloudinary" ? cloudinaryIdInput.value.trim() : null;
   let thumbnail = provider === "vioo"
     ? (viooThumbnailInput.value.trim() || currentThumbnailUrl)
@@ -3328,6 +3336,16 @@ videoForm.addEventListener("submit", async (event) => {
   let thumbnailProvider = editingVideo?.thumbnail_provider || null;
   let thumbnailCloudinaryPublicId = editingVideo?.thumbnail_cloudinary_public_id || null;
   let thumbnailImageKitFileId = editingVideo?.thumbnail_imagekit_file_id || null;
+  if (selectedAnnouncement) {
+    // La couverture de l'annonce est réutilisée telle quelle par défaut.
+    // Les identifiants hérités d'une ancienne couverture ne doivent pas être conservés.
+    thumbnailProvider = null;
+    thumbnailCloudinaryPublicId = null;
+    thumbnailImageKitFileId = null;
+    if (currentThumbnailUrl?.includes("ik.imagekit.io")) thumbnailProvider = "imagekit";
+    else if (currentThumbnailUrl?.includes("res.cloudinary.com") && currentThumbnailUrl.includes("/image/upload/")) thumbnailProvider = "cloudinary";
+    else if (currentThumbnailUrl?.includes("zeno-video-media.zenof519.workers.dev/media/")) thumbnailProvider = "r2";
+  }
   let playbackUrl = null;
   let downloadUrl = null;
   let coverWarning = "";
@@ -3774,48 +3792,75 @@ cancelEditButton.addEventListener("click", () => {
 });
 
 async function togglePublication(video) {
-  if (!video.is_published && video.provider === "mux" && video.mux_status !== "ready") {
+  const nextPublishedState = !video.is_published;
+  if (nextPublishedState && video.provider === "mux" && video.mux_status !== "ready") {
     showMessage(videoMessage, "La vidéo doit être prête sur Mux avant publication.");
     return;
   }
-  const { error } = await db.from("videos")
-    .update({ is_published: !video.is_published })
-    .eq("id", video.id);
 
-  if (error) {
-    showMessage(videoMessage, "Erreur : " + error.message);
-    return;
-  }
-  if (!video.is_published && video.announcement_id) {
-    const { data: linkedAnnouncement, error: announcementError } = await db
+  let linkedAnnouncement = null;
+  if (nextPublishedState && video.announcement_id) {
+    const { data, error } = await db
       .from("video_announcements")
-      .select("id,media_type")
+      .select("id,title,media_type")
       .eq("id", video.announcement_id)
       .maybeSingle();
-    if (announcementError) {
-      showMessage(videoMessage, "Vidéo publiée, mais impossible de vérifier l’annonce associée : " + announcementError.message);
-      await loadAdminVideos();
-      await loadAdminAnnouncements();
+    if (error) {
+      showMessage(videoMessage, "Impossible de vérifier l’annonce associée : " + error.message);
       return;
     }
-    if (linkedAnnouncement) {
-      // Une annonce photo ou vidéo est remplacée par la fiche vidéo publiée.
-      const { error: hideAnnouncementError } = await db
+    linkedAnnouncement = data || null;
+  }
+
+  const { error: publicationError } = await db.from("videos")
+    .update({ is_published: nextPublishedState })
+    .eq("id", video.id);
+  if (publicationError) {
+    showMessage(videoMessage, "Erreur : " + publicationError.message);
+    return;
+  }
+
+  if (nextPublishedState && linkedAnnouncement) {
+    if (linkedAnnouncement.media_type === "video") {
+      // Une annonce vidéo est seulement masquée du public : elle reste dans l'administration.
+      const { error: hideError } = await db
         .from("video_announcements")
         .update({ is_visible: false, updated_at: new Date().toISOString() })
         .eq("id", linkedAnnouncement.id);
-      if (hideAnnouncementError) {
-        showMessage(videoMessage, "Vidéo publiée, mais l’annonce n’a pas pu être masquée : " + hideAnnouncementError.message);
+      if (hideError) {
+        await db.from("videos").update({ is_published: false }).eq("id", video.id);
+        showMessage(videoMessage, "Publication annulée : impossible de masquer l’annonce vidéo associée. " + hideError.message);
+        await loadAdminVideos();
+        await loadAdminAnnouncements();
+        return;
+      }
+    } else {
+      // Une annonce image devient uniquement la couverture de l'épisode : elle disparaît
+      // complètement de la liste d'administration. L'Edge Function dissocie l'épisode
+      // et protège la couverture si elle est encore référencée par sa miniature.
+      const { data, error: deleteError } = await db.functions.invoke("delete-video-permanently", {
+        body: { announcementId: linkedAnnouncement.id }
+      });
+      let details = deleteError?.message || data?.error || "";
+      if (deleteError?.context && typeof deleteError.context.json === "function") {
+        try {
+          const payload = await deleteError.context.json();
+          details = payload.error || payload.message || details;
+        } catch {}
+      }
+      if (deleteError || !data?.success) {
+        await db.from("videos").update({ is_published: false }).eq("id", video.id);
+        showMessage(videoMessage, "Publication annulée : l’annonce image n’a pas pu être supprimée. " + (details || "Réessaie après vérification."));
         await loadAdminVideos();
         await loadAdminAnnouncements();
         return;
       }
     }
   }
+
   await loadAdminVideos();
   await loadAdminAnnouncements();
 }
-
 async function deleteVideo(video) {
   const coverProvider = video.thumbnail_provider ||
     (video.thumbnail_url?.includes("ik.imagekit.io") ? "imagekit" :
