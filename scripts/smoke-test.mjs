@@ -64,6 +64,7 @@ const checks = [
   ['Ressources : feuille de style copiée', existsSync(join(root, 'style.css'))],
   ['Ressources : scripts de galerie copiés', existsSync(join(root, 'videos.js')) && existsSync(join(root, 'library.js'))],
   ['Administration : script conservé', /<script src="admin\.js\?v=\d+" defer><\/script>/.test(admin)],
+  ['Administration : navigation hybride, tiroir mobile, raccourcis et recherche globale', admin.includes('id="admin-workspace"') && admin.includes('id="admin-global-search"') && admin.includes('data-admin-page="hosting"') && admin.includes('admin-navigation.js')],
   ['Maintenance : rappel hebdomadaire présent dans le tableau administrateur', admin.includes('weekly-maintenance-panel') && admin.includes('complete-weekly-maintenance')],
   ['Maintenance : logique de rappel du samedi présente', read('admin.js').includes('function updateWeeklyMaintenanceReminder') && read('admin.js').includes('mostRecentSaturdayKey')],
   ['Administration : suivi des quotas hébergeurs présent', admin.includes('hosting-usage-panel') && admin.includes('refresh-hosting-usage')],
