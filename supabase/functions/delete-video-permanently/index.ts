@@ -391,18 +391,20 @@ Deno.serve(async (req: Request) => {
             { data: allVideoMedia, error: allVideoMediaError },
             { data: otherAnnouncementMedia, error: otherAnnouncementMediaError }
           ] = await Promise.all([
-            supabase.from("videos").select("id,playback_url").not("playback_url", "is", null),
-            supabase.from("video_announcements").select("id,video_url").eq("media_type", "video").neq("id", announcementId).not("video_url", "is", null)
+            supabase.from("videos").select("id,playback_url,download_url"),
+            supabase.from("video_announcements").select("id,video_url,video_download_url").eq("media_type", "video").neq("id", announcementId)
           ]);
           if (allVideoMediaError || otherAnnouncementMediaError) {
             videoAssetResult = "fichier R2 conservé : impossible de vérifier toutes les références par clé";
             notes.push(allVideoMediaError?.message || otherAnnouncementMediaError?.message || "");
           } else {
             const sameR2ObjectUsedByEpisode = (allVideoMedia || []).some(row =>
-              r2ObjectKeyFromUrl(String(row.playback_url || "")) === key
+              r2ObjectKeyFromUrl(String(row.playback_url || "")) === key ||
+              r2ObjectKeyFromUrl(String(row.download_url || "")) === key
             );
             const sameR2ObjectUsedByAnotherAnnouncement = (otherAnnouncementMedia || []).some(row =>
-              r2ObjectKeyFromUrl(String(row.video_url || "")) === key
+              r2ObjectKeyFromUrl(String(row.video_url || "")) === key ||
+              r2ObjectKeyFromUrl(String(row.video_download_url || "")) === key
             );
             if (sameR2ObjectUsedByEpisode || sameR2ObjectUsedByAnotherAnnouncement) {
               videoAssetResult = "fichier R2 conservé car son objet est encore utilisé par un épisode, une vidéo ou une autre annonce";
