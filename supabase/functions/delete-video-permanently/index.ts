@@ -384,11 +384,30 @@ Deno.serve(async (req: Request) => {
         if (!key) {
           videoAssetResult = "fichier R2 conservé : clé impossible à déterminer avec certitude";
         } else {
-          try {
-            videoAssetResult = "fichier Cloudflare R2 : " + await deleteR2Object(key, authorization, publishableKey);
-          } catch (error) {
-            videoAssetResult = "fichier R2 conservé chez l’hébergeur après refus de suppression";
-            notes.push(error instanceof Error ? error.message : String(error));
+          // Comparer l'identité réelle de l'objet R2 (sa clé), pas seulement l'URL.
+          // Une URL peut varier par ses paramètres tout en pointant vers le même fichier.
+          // En cas d'erreur de lecture, on conserve toujours le fichier par sécurité.
+          const { data: allVideoMedia, error: allVideoMediaError } = await supabase
+            .from("videos")
+            .select("id,playback_url")
+            .not("playback_url", "is", null);
+          if (allVideoMediaError) {
+            videoAssetResult = "fichier R2 conservé : impossible de vérifier les références par clé";
+            notes.push(allVideoMediaError.message);
+          } else {
+            const sameR2ObjectUsedByEpisode = (allVideoMedia || []).some(row =>
+              row.id !== undefined && r2ObjectKeyFromUrl(String(row.playback_url || "")) === key
+            );
+            if (sameR2ObjectUsedByEpisode) {
+              videoAssetResult = "fichier R2 conservé car son objet est encore utilisé par un épisode ou une vidéo de la bibliothèque";
+            } else {
+              try {
+                videoAssetResult = "fichier Cloudflare R2 : " + await deleteR2Object(key, authorization, publishableKey);
+              } catch (error) {
+                videoAssetResult = "fichier R2 conservé chez l’hébergeur après refus de suppression";
+                notes.push(error instanceof Error ? error.message : String(error));
+              }
+            }
           }
         }
       } else if (announcementVideoProvider === "mux") {
