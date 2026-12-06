@@ -387,19 +387,25 @@ Deno.serve(async (req: Request) => {
           // Comparer l'identité réelle de l'objet R2 (sa clé), pas seulement l'URL.
           // Une URL peut varier par ses paramètres tout en pointant vers le même fichier.
           // En cas d'erreur de lecture, on conserve toujours le fichier par sécurité.
-          const { data: allVideoMedia, error: allVideoMediaError } = await supabase
-            .from("videos")
-            .select("id,playback_url")
-            .not("playback_url", "is", null);
-          if (allVideoMediaError) {
-            videoAssetResult = "fichier R2 conservé : impossible de vérifier les références par clé";
-            notes.push(allVideoMediaError.message);
+          const [
+            { data: allVideoMedia, error: allVideoMediaError },
+            { data: otherAnnouncementMedia, error: otherAnnouncementMediaError }
+          ] = await Promise.all([
+            supabase.from("videos").select("id,playback_url").not("playback_url", "is", null),
+            supabase.from("video_announcements").select("id,video_url").eq("media_type", "video").neq("id", announcementId).not("video_url", "is", null)
+          ]);
+          if (allVideoMediaError || otherAnnouncementMediaError) {
+            videoAssetResult = "fichier R2 conservé : impossible de vérifier toutes les références par clé";
+            notes.push(allVideoMediaError?.message || otherAnnouncementMediaError?.message || "");
           } else {
             const sameR2ObjectUsedByEpisode = (allVideoMedia || []).some(row =>
-              row.id !== undefined && r2ObjectKeyFromUrl(String(row.playback_url || "")) === key
+              r2ObjectKeyFromUrl(String(row.playback_url || "")) === key
             );
-            if (sameR2ObjectUsedByEpisode) {
-              videoAssetResult = "fichier R2 conservé car son objet est encore utilisé par un épisode ou une vidéo de la bibliothèque";
+            const sameR2ObjectUsedByAnotherAnnouncement = (otherAnnouncementMedia || []).some(row =>
+              r2ObjectKeyFromUrl(String(row.video_url || "")) === key
+            );
+            if (sameR2ObjectUsedByEpisode || sameR2ObjectUsedByAnotherAnnouncement) {
+              videoAssetResult = "fichier R2 conservé car son objet est encore utilisé par un épisode, une vidéo ou une autre annonce";
             } else {
               try {
                 videoAssetResult = "fichier Cloudflare R2 : " + await deleteR2Object(key, authorization, publishableKey);
