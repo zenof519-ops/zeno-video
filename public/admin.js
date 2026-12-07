@@ -43,6 +43,7 @@ let categoriesCache = [];
 let adminVideosCache = [];
 let activeAdminCategoryId = null;
 let activeAdminFolderId = null;
+let activeAdminFolderReturnId = null;
 let editingAnnouncementId = null;
 let currentAnnouncementCover = null;
 const videoFileInput = document.getElementById("video-file");
@@ -1702,11 +1703,19 @@ function updateVideoCategorySelect() {
   categorySelect.value = selected;
 }
 
-async function openAdminCategoryVideos(categoryId) {
+async function openAdminCategoryVideos(categoryId, returnToFolderCard = false) {
   activeAdminCategoryId = categoryId;
+  activeAdminFolderReturnId = returnToFolderCard ? categoryId : null;
   window.dispatchEvent(new Event("zeno:admin-show-videos"));
   await loadAdminVideos();
   document.getElementById("admin-video-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function scrollToAdminFolder(folderId) {
+  const target = folderId
+    ? document.getElementById("category-admin-folder-" + folderId)
+    : categoryList?.querySelector(".category-admin-navigation");
+  (target || categoryList)?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 function renderCategoryManager() {
@@ -1737,7 +1746,7 @@ function renderCategoryManager() {
     back.addEventListener("click", () => {
       activeAdminFolderId = currentFolder.parent_id || null;
       renderCategoryManager();
-      categoryList.scrollIntoView({ behavior: "smooth", block: "start" });
+      scrollToAdminFolder(currentFolder.id);
     });
     const heading = document.createElement("h3");
     heading.textContent = currentFolder.name;
@@ -1775,6 +1784,7 @@ function renderCategoryManager() {
     const videosInCategory = adminVideosCache.filter(video => video.category_id === category.id && !video.announcement_id);
     const card = document.createElement("article");
     card.className = "admin-video category-admin-card";
+    card.id = "category-admin-folder-" + category.id;
     const name = document.createElement("input");
     name.type = "text";
     name.value = category.name;
@@ -1936,7 +1946,7 @@ function renderCategoryManager() {
         categoryList.scrollIntoView({ behavior: "smooth", block: "start" });
         return;
       }
-      await openAdminCategoryVideos(category.id);
+      await openAdminCategoryVideos(category.id, true);
     });
     const moveControls = document.createElement("div");
     moveControls.className = "category-video-controls";
@@ -2304,9 +2314,11 @@ async function loadAdminVideos() {
     back.textContent = "← Retour aux dossiers";
     back.addEventListener("click", async () => {
       activeAdminCategoryId = null;
+      const returnFolderId = activeAdminFolderReturnId;
+      activeAdminFolderReturnId = null;
       window.dispatchEvent(new Event("zeno:admin-show-categories"));
       await loadAdminVideos();
-      categoryList?.scrollIntoView({ behavior: "smooth", block: "start" });
+      scrollToAdminFolder(returnFolderId);
     });
     const heading = document.createElement("h3");
     heading.textContent = currentCategory.name + " · " + visibleVideos.length + (visibleVideos.length > 1 ? " vidéos" : " vidéo");
