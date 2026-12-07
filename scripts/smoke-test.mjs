@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
 const root = 'dist';
-const required = ['index.html','sitemap.xml','admin.html','watch.html','announcement-admin.html','announcement-admin.js','announcement.html','announcement-viewer.js','style.css','library.js','videos.js','admin.js','watch.js','posthog.js','posthog-config.js','library-menu.js','zeno-enhancements.js','downloads.html','downloads.js'];
+const required = ['index.html','sitemap.xml','admin.html','watch.html','announcement-admin.html','announcement-admin.js','announcement.html','announcement-viewer.js','style.css','library.js','videos.js','admin.js','admin-navigation.js','watch.js','posthog.js','posthog-config.js','library-menu.js','zeno-enhancements.js','downloads.html','downloads.js'];
 const missing = required.filter((file) => !existsSync(join(root, file)));
 if (missing.length) {
   const files = existsSync(root) ? readdirSync(root, { recursive: true }).map(String) : [];
@@ -65,6 +65,7 @@ const checks = [
   ['Ressources : scripts de galerie copiés', existsSync(join(root, 'videos.js')) && existsSync(join(root, 'library.js'))],
   ['Administration : script conservé', /<script src="admin\.js\?v=\d+" defer><\/script>/.test(admin)],
   ['Administration : navigation hybride, tiroir mobile, raccourcis et recherche globale', admin.includes('id="admin-workspace"') && admin.includes('id="admin-global-search"') && !admin.includes('Gérer les annonces photo / vidéo') && admin.includes('data-admin-page="hosting"') && admin.includes('data-admin-go="announcements" data-admin-focus="announcement-manager-title"') && admin.includes('admin-navigation.js')],
+  ['Administration : ouvrir un dossier bascule directement vers les vidéos filtrées', read('admin.js').includes('zeno:admin-show-videos') && read('admin-navigation.js').includes('window.addEventListener("zeno:admin-show-videos",()=>go("videos"))')],
   ['Maintenance : rappel hebdomadaire présent dans le tableau administrateur', admin.includes('weekly-maintenance-panel') && admin.includes('complete-weekly-maintenance')],
   ['Maintenance : logique de rappel du samedi présente', read('admin.js').includes('function updateWeeklyMaintenanceReminder') && read('admin.js').includes('mostRecentSaturdayKey')],
   ['Administration : suivi des quotas hébergeurs présent', admin.includes('hosting-usage-panel') && admin.includes('refresh-hosting-usage')],
