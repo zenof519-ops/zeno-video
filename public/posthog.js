@@ -115,6 +115,7 @@
     api_host: config.host,
     defaults: "2026-05-30",
     capture_pageview: true,
+    capture_performance: { web_vitals: true },
     autocapture: false,
     loaded: function (client) {
       client.register_for_session({
