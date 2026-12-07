@@ -46,8 +46,32 @@ async function authenticate(req: Request) {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false }
   });
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user || data.user.id !== ADMIN_ID) {
+  let data: any;
+  let error: any;
+  try {
+    const result = await supabase.auth.getUser();
+    data = result.data;
+    error = result.error;
+  } catch (caught) {
+    const errorName = caught instanceof Error ? caught.name : "UnknownError";
+    console.error("deepstorage-upload: Supabase Auth request failed", { errorName });
+    return { error: json({ error: "Le service d'authentification Supabase est temporairement indisponible.", code: "auth_unavailable" }, 503) };
+  }
+
+  if (error) {
+    const authStatus = typeof error.status === "number" ? error.status : 0;
+    const credentialError = authStatus === 401 || authStatus === 403;
+    const status = credentialError ? 403 : 503;
+    return {
+      error: json({
+        error: credentialError
+          ? "Accès réservé à l'administrateur."
+          : "Le service d'authentification Supabase est temporairement indisponible.",
+        code: credentialError ? "forbidden" : "auth_unavailable"
+      }, status)
+    };
+  }
+  if (!data?.user || data.user.id !== ADMIN_ID) {
     return { error: json({ error: "Accès réservé à l'administrateur.", code: "forbidden" }, 403) };
   }
   return { user: data.user };
@@ -88,13 +112,27 @@ async function deepStorageAccount() {
 
 async function upstreamJson(url: string, init: RequestInit) {
   const key = Deno.env.get("DEEPSTORAGE_API_KEY");
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${key}`,
-      ...(init.headers || {})
-    }
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${key}`,
+        ...(init.headers || {})
+      }
+    });
+  } catch (caught) {
+    const errorName = caught instanceof Error ? caught.name : "UnknownError";
+    console.error("deepstorage-upload: DeepStorage request failed", { errorName });
+    return {
+      ok: false,
+      status: 503,
+      data: {
+        error: "Impossible de joindre l'API DeepStorage pour le moment.",
+        code: "service_unreachable"
+      }
+    };
+  }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const parsed = errorPayload(data, `DeepStorage a répondu HTTP ${response.status}.`);
@@ -104,6 +142,7 @@ async function upstreamJson(url: string, init: RequestInit) {
 }
 
 Deno.serve(async (req: Request) => {
+  try {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const origin = req.headers.get("origin");
   if (origin && origin !== ALLOWED_ORIGIN) return json({ error: "Origine non autorisée.", code: "forbidden_origin" }, 403);
@@ -200,4 +239,9 @@ Deno.serve(async (req: Request) => {
   }
 
   return json({ error: "Action DeepStorage inconnue.", code: "invalid_action" }, 400);
+  } catch (caught) {
+    const errorName = caught instanceof Error ? caught.name : "UnknownError";
+    console.error("deepstorage-upload: unhandled request failure", { method: req.method, errorName });
+    return json({ error: "Une erreur interne est survenue. Réessaie plus tard.", code: "internal_error" }, 500);
+  }
 });
