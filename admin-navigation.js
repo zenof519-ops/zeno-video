@@ -38,6 +38,7 @@
     };
     buttons.forEach(button=>button.addEventListener("click",()=>go(button.dataset.adminPage)));
     window.addEventListener("zeno:admin-show-videos",()=>go("videos"));
+    window.addEventListener("zeno:admin-show-categories",()=>go("categories"));
     workspace.querySelectorAll("[data-admin-go]").forEach(button=>button.addEventListener("click",()=>{
       const page=button.dataset.adminGo;const focus=button.dataset.adminFocus||(page==="announcements"?"announcement-manager-title":page==="videos"?"video-name":page==="categories"?"category-name":null);go(page,focus);
     }));
