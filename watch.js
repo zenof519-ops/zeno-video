@@ -396,7 +396,8 @@ async function loadVideo() {
         description: pageDescription,
         thumbnailUrl: [seoThumbnailUrl],
         uploadDate: video.created_at,
-        mainEntityOfPage: canonicalUrl.toString()
+        mainEntityOfPage: canonicalUrl.toString(),
+        inLanguage: "fr"
       };
       if (provider === "mux" && video.mux_playback_id) {
         videoData.embedUrl = "https://player.mux.com/" + encodeURIComponent(video.mux_playback_id);
@@ -569,26 +570,27 @@ downloadButton.addEventListener("click", () => {
   });
 });
 
-document.getElementById("copy-watch-link").onclick =
-  async () => {
-    try {
-      const shareUrl = new URL(location.href);
-      shareUrl.searchParams.delete("v");
-      shareUrl.searchParams.delete("a");
-      if (id) shareUrl.searchParams.set("id", id);
-      await navigator.clipboard.writeText(shareUrl.toString());
+function getShareableVideoUrl() {
+  const shareUrl = new URL(location.href);
+  shareUrl.searchParams.delete("v");
+  shareUrl.searchParams.delete("a");
+  if (document.body?.dataset.seoPage === "true") {
+    shareUrl.searchParams.delete("id");
+  } else if (id) {
+    shareUrl.searchParams.set("id", id);
+  }
+  return shareUrl.toString();
+}
 
-      document.getElementById("copy-watch-link").textContent =
-        "Lien copié !";
-
-    } catch {
-      const shareUrl = new URL(location.href);
-      shareUrl.searchParams.delete("v");
-      shareUrl.searchParams.delete("a");
-      if (id) shareUrl.searchParams.set("id", id);
-      prompt("Copie ce lien :", shareUrl.toString());
-    }
-  };
+document.getElementById("copy-watch-link").onclick = async () => {
+  const shareUrl = getShareableVideoUrl();
+  try {
+    await navigator.clipboard.writeText(shareUrl);
+    document.getElementById("copy-watch-link").textContent = "Lien copié !";
+  } catch {
+    prompt("Copie ce lien :", shareUrl);
+  }
+};
 
 
 /* Commentaires publics sans compte — les droits de modification reposent sur un jeton local propre au commentaire. */
