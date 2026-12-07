@@ -2,7 +2,7 @@ const SUPABASE_URL = "https://pvzucwayxudnnmskkodk.supabase.co";
 const SUPABASE_KEY = "sb_publishable_v8D1gyzp2peCtsYj7Zxh8w_PdSAiajV";
 const CLOUD_NAME = "wnonuvx4";
 
-let id = new URLSearchParams(location.search).get("id");
+let id = document.body?.dataset.videoId || new URLSearchParams(location.search).get("id");
 const announcementId = new URLSearchParams(location.search).get("a");
 let linkedAnnouncement = null;
 const wrap = document.getElementById("player-wrap");
@@ -345,7 +345,8 @@ async function loadVideo() {
       video.thumbnail_url = hasCustomThumbnail ? video.thumbnail_url : (linkedAnnouncement.cover_url || video.thumbnail_url);
     }
 
-    document.title = video.title + " — Zeno Video";
+    const seoTitle = document.body?.dataset.seoTitle || (video.title + " — Zeno Video");
+    document.title = seoTitle;
     document.getElementById("video-title").textContent =
       video.title;
 
@@ -355,9 +356,9 @@ async function loadVideo() {
     const provider = video.provider || (video.cloudinary_public_id ? "cloudinary" : "vioo");
     activeProvider = provider;
 
-    if (video.category_id === "2ecab84a-fdf4-4122-93cb-299dd93f2921") {
-    const canonicalUrl = new URL(location.href);
-    canonicalUrl.searchParams.delete("v");
+    if (document.body?.dataset.seoPage === "true") {
+    const canonicalUrl = new URL(document.body.dataset.canonicalUrl || location.href);
+    const seoThumbnailUrl = document.body.dataset.seoThumbnailUrl || video.thumbnail_url;
     let canonicalLink = document.head.querySelector('link[rel="canonical"]');
     if (!canonicalLink) {
       canonicalLink = document.createElement("link");
@@ -375,25 +376,25 @@ async function loadVideo() {
       }
       element.content = value;
     };
-    const pageDescription = (video.description || `Regarde ${video.title} sur Zeno Video.`).slice(0, 300);
+    const pageDescription = (video.description || document.body.dataset.seoDescription || `Regarde ${video.title} sur Zeno Video.`).slice(0, 300);
     setMeta('meta[name="description"]', "name", "description", pageDescription);
     setMeta('meta[property="og:type"]', "property", "og:type", "video.other");
     setMeta('meta[property="og:site_name"]', "property", "og:site_name", "Zeno Video");
-    setMeta('meta[property="og:title"]', "property", "og:title", video.title + " — Zeno Video");
+    setMeta('meta[property="og:title"]', "property", "og:title", seoTitle);
     setMeta('meta[property="og:description"]', "property", "og:description", pageDescription);
     setMeta('meta[property="og:url"]', "property", "og:url", canonicalUrl.toString());
-    setMeta('meta[property="og:image"]', "property", "og:image", video.thumbnail_url);
-    setMeta('meta[name="twitter:card"]', "name", "twitter:card", video.thumbnail_url ? "summary_large_image" : "summary");
-    setMeta('meta[name="twitter:title"]', "name", "twitter:title", video.title + " — Zeno Video");
+    setMeta('meta[property="og:image"]', "property", "og:image", seoThumbnailUrl);
+    setMeta('meta[name="twitter:card"]', "name", "twitter:card", seoThumbnailUrl ? "summary_large_image" : "summary");
+    setMeta('meta[name="twitter:title"]', "name", "twitter:title", seoTitle);
     setMeta('meta[name="twitter:description"]', "name", "twitter:description", pageDescription);
-    if (video.thumbnail_url) setMeta('meta[name="twitter:image"]', "name", "twitter:image", video.thumbnail_url);
-    if (video.thumbnail_url && video.created_at) {
+    if (seoThumbnailUrl) setMeta('meta[name="twitter:image"]', "name", "twitter:image", seoThumbnailUrl);
+    if (seoThumbnailUrl && video.created_at) {
       const videoData = {
         "@context": "https://schema.org",
         "@type": "VideoObject",
-        name: video.title,
+        name: seoTitle,
         description: pageDescription,
-        thumbnailUrl: [video.thumbnail_url],
+        thumbnailUrl: [seoThumbnailUrl],
         uploadDate: video.created_at,
         mainEntityOfPage: canonicalUrl.toString()
       };
@@ -407,10 +408,14 @@ async function loadVideo() {
         const publicId = video.cloudinary_public_id.split("/").map(encodeURIComponent).join("/");
         videoData.contentUrl = `https://res.cloudinary.com/${CLOUD_NAME}/video/upload/${publicId}.${(video.format || "mp4").toLowerCase()}`;
       }
-      const structuredData = document.createElement("script");
-      structuredData.type = "application/ld+json";
+      let structuredData = document.getElementById("zeno-video-structured-data");
+      if (!structuredData) {
+        structuredData = document.createElement("script");
+        structuredData.id = "zeno-video-structured-data";
+        structuredData.type = "application/ld+json";
+        document.head.append(structuredData);
+      }
       structuredData.textContent = JSON.stringify(videoData);
-      document.head.append(structuredData);
     }
     }
 
