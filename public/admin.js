@@ -1868,9 +1868,10 @@ function renderCategoryManager() {
     openFolder.type = "button";
     openFolder.className = "alt category-admin-open";
     openFolder.textContent = "Ouvrir le dossier";
-    openFolder.addEventListener("click", () => {
+    openFolder.addEventListener("click", async () => {
       activeAdminCategoryId = category.id;
-      loadAdminVideos();
+      window.dispatchEvent(new Event("zeno:admin-show-videos"));
+      await loadAdminVideos();
       document.getElementById("admin-video-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     const moveControls = document.createElement("div");
