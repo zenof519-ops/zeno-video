@@ -718,3 +718,11 @@ body::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3
 .category-anime-year { border-color:rgba(85,217,242,.38); color:#a9efff; background:rgba(85,217,242,.08); }
 .category-anime-description { margin:0; color:#f1eafa; font-size:.94rem; line-height:1.7; white-space:pre-line; overflow-wrap:anywhere; }
 @media (max-width:560px) { .category-anime-intro { padding:.85rem; } .category-anime-description { font-size:.88rem; } }
+
+
+/* Administration — navigation hiérarchique des dossiers */
+.category-admin-navigation{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;margin:0 0 14px;border:1px solid #684b8d;border-radius:14px;background:linear-gradient(135deg,#211532,#171126)}
+.category-admin-navigation h3{margin:0;flex:1 1 180px;color:#f1e6ff}
+.category-admin-back{white-space:nowrap}
+.category-admin-videos-entry{background:linear-gradient(120deg,#3c245b,#59327b);border:1px solid #a879d6;color:#fff;border-radius:10px;padding:10px 14px;font-weight:700}
+.category-admin-empty{padding:14px;border:1px dashed #654b80;border-radius:12px}
