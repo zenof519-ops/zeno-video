@@ -13,7 +13,7 @@ const status = document.getElementById("protected-pin-status");
 
 form?.addEventListener("submit", async event => {
   event.preventDefault();
-  if (!/^\\d{4,12}$/.test(input.value)) {
+  if (!/^\d{4,12}$/.test(input.value)) {
     error.textContent = "Entre un PIN de 4 à 12 chiffres.";
     return;
   }
