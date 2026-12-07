@@ -30,7 +30,7 @@ const sitemapSource = readFileSync('public/sitemap.xml', 'utf8');
 const generatedSitemap = read('sitemap.xml');
 const sitemapGenerator = readFileSync('scripts/generate-sitemap.mjs', 'utf8');
 const publicSeoVideoHelper = readFileSync('scripts/public-seo-videos.mjs', 'utf8');
-const sitemapVideoIds = generatedSitemap.split("\\n").filter(line => line.includes("/video/")).map(line => line.split("/video/")[1]?.split("/")[0]).filter(Boolean);
+const sitemapVideoIds = generatedSitemap.split(String.fromCharCode(10)).filter(line => line.includes("/video/")).map(line => line.split("/video/")[1]?.split("/")[0]).filter(Boolean);
 const browserScripts = ['videos.js', 'library-menu.js', 'library.js', 'admin.js', 'watch.js', 'announcement-admin.js', 'announcement-viewer.js', 'posthog.js', 'zeno-enhancements.js', 'downloads.js'];
 const checks = [
   ['R2 : reprise multipart identifie le contenu complet du fichier par empreinte SHA-256, pas seulement son nom, sa taille et sa date', read('admin.js').includes('async function getR2FileFingerprint(file)') && read('admin.js').includes('crypto.subtle.digest("SHA-256", chunk)') && read('admin.js').includes('item.fingerprint === fingerprint') && read('admin.js').includes('lastModified, fingerprint].join("|")')],
