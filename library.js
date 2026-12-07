@@ -48,6 +48,19 @@ async function loadVideos() {
       // Le dossier protégé le plus haut dans l'arborescence déverrouille toute sa branche.
       return protectedCategory;
     };
+
+    function getVideoPageUrl(video) {
+      const legacyUrl = "watch.html?v=10&id=" + encodeURIComponent(video.id);
+      if (String(video.title || "").toLocaleUpperCase("fr").includes("DBS BEERUS REMAKE")) return legacyUrl;
+      let current = categories.find(item => item.id === video.category_id);
+      let guard = 0;
+      while (current && guard++ < categories.length) {
+        const categoryName = String(current.name || "").trim().toLocaleUpperCase("fr");
+        if (current.is_pin_protected || current.is_hidden || categoryName === "DBS BEERUS REMAKE") return legacyUrl;
+        current = categories.find(item => item.id === current.parent_id);
+      }
+      return new URL("video/" + encodeURIComponent(video.id) + "/", new URL(".", location.href)).toString();
+    }
     const getCategoryChildren = (parentId, source = publicCategories) =>
       source.filter(item => (item.parent_id || null) === (parentId || null))
         .sort((a,b) => (Number(a.sort_order)||0)-(Number(b.sort_order)||0) || a.name.localeCompare(b.name,"fr"));
@@ -233,13 +246,13 @@ async function loadVideos() {
         const isReplaced = Boolean(linked);
         // Ouvrir directement la vidéo publiée : l'annonce peut être masquée après remplacement.
         const url = isReplaced
-          ? "watch.html?v=10&id=" + encodeURIComponent(linked.id)
+          ? getVideoPageUrl(linked)
           : "announcement.html?id=" + encodeURIComponent(announcement.id);
         const label = isReplaced ? "DISPONIBLE" : "À VENIR";
         makeCard(announcement.title, announcement.description, isReplaced ? (linked.thumbnail_url || announcement.cover_url) : announcement.cover_url, url, label, isReplaced ? linked : null, "normal");
       }
       for (const video of uncategorizedVideos) {
-        const url = "watch.html?v=10&id=" + encodeURIComponent(video.id);
+        const url = getVideoPageUrl(video);
         makeCard(video.title, video.description, video.thumbnail_url, url, "DISPONIBLE", video);
       }
     }
@@ -367,7 +380,7 @@ async function loadVideos() {
       if (visibleVideos.length) {
         const episodeItems = [...visibleVideos].sort((a, b) => naturalOrder(a.title, b.title)).map(video => ({
           label: video.title || "Vidéo sans titre",
-          onSelect: () => { window.location.href = "watch.html?v=10&id=" + encodeURIComponent(video.id); }
+          onSelect: () => { window.location.href = getVideoPageUrl(video); }
         }));
         navigation.append(makeQuickJump("Épisodes", episodeItems));
       }
@@ -417,7 +430,7 @@ async function loadVideos() {
         }, Boolean(access), access));
       }
       for (const video of visibleVideos) {
-        const url = "watch.html?v=10&id=" + encodeURIComponent(video.id);
+        const url = getVideoPageUrl(video);
         makeCard(video.title, video.description, video.thumbnail_url, url, "DISPONIBLE", video);
       }
     }
