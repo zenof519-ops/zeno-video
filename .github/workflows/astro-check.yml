@@ -11,6 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -93,6 +94,47 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Wait for the automatic branch-based Pages deployment to finish
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'NODE'
+          const repository = process.env.GITHUB_REPOSITORY;
+          const commit = process.env.GITHUB_SHA;
+          const token = process.env.GITHUB_TOKEN;
+          const endpoint = new URL(`https://api.github.com/repos/${repository}/actions/runs`);
+          endpoint.searchParams.set('head_sha', commit);
+          endpoint.searchParams.set('event', 'dynamic');
+          endpoint.searchParams.set('per_page', '20');
+
+          let found = false;
+          for (let attempt = 0; attempt < 36; attempt += 1) {
+            const response = await fetch(endpoint, {
+              headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: 'application/vnd.github+json',
+                'X-GitHub-Api-Version': '2022-11-28'
+              }
+            });
+            if (!response.ok) throw new Error(`Unable to check the Pages branch deployment (HTTP ${response.status}).`);
+            const data = await response.json();
+            const branchDeployment = (data.workflow_runs || []).find(run => run.name === 'pages build and deployment' && run.head_sha === commit);
+            if (branchDeployment) {
+              found = true;
+              if (branchDeployment.status === 'completed') {
+                if (branchDeployment.conclusion !== 'success') {
+                  throw new Error('The automatic branch-based Pages deployment failed; Astro deployment is stopped to avoid racing it.');
+                }
+                console.log('The automatic Jekyll deployment has completed. Astro can now deploy last.');
+                break;
+              }
+            }
+            if (attempt === 35) throw new Error('Timed out waiting for the automatic Pages deployment to finish.');
+            await new Promise(resolve => setTimeout(resolve, 5000));
+          }
+          if (!found) throw new Error('No matching branch-based Pages deployment was found for this commit.');
+          NODE
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Deploy Astro site
