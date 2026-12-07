@@ -4,6 +4,24 @@ const SUPABASE_PUBLIC_KEY = "sb_publishable_v8D1gyzp2peCtsYj7Zxh8w_PdSAiajV";
 const CLOUDINARY_CLOUD_NAME = "wnonuvx4";
 const EXCLUDED_CATEGORY = "dbs beerus remake";
 
+// Fiche SEO publique sans média pour cette vidéo du dossier songs/edits.
+// La lecture reste protégée : le lecteur et ses URLs média ne sont remis qu'après vérification du PIN.
+const PIN_PROTECTED_SEO_ENTRIES = [{
+  id: "8e349df5-a662-4d1f-a475-c12301e90dbe",
+  title: "Gogeta test",
+  description: "Test du site. Cette vidéo est rangée dans le dossier songs/edits de Zeno Video. Le dossier reste protégé par un code PIN : saisis le code pour accéder à la lecture.",
+  categoryPath: "songs/edits",
+  categoryId: "1d5adc26-2dd9-4137-8cdd-a4715bb83a41",
+  canonicalUrl: new URL("video/8e349df5-a662-4d1f-a475-c12301e90dbe/", SITE_URL).toString(),
+  seoTitle: "Gogeta test — songs/edits | Zeno Video",
+  seoDescription: "Gogeta test : vidéo de démonstration rangée dans le dossier songs/edits de Zeno Video. L'accès à la lecture reste protégé par le code PIN du dossier.",
+  thumbnailUrl: null,
+  uploadDate: null,
+  contentUrl: null,
+  embedUrl: null,
+  requiresPin: true
+}];
+
 async function readPublicRows(table, query) {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${query}`, {
     headers: { apikey: SUPABASE_PUBLIC_KEY, Authorization: `Bearer ${SUPABASE_PUBLIC_KEY}`, Accept: "application/json" }
@@ -99,5 +117,5 @@ export async function getPublicSeoVideos() {
     const uploadDate = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : null;
     const media = getMediaMetadata(video);
     return { id: video.id, title, description, categoryPath, canonicalUrl, seoTitle, seoDescription, thumbnailUrl, uploadDate, contentUrl: media.contentUrl || null, embedUrl: media.embedUrl || null };
-  }).sort((a, b) => String(b.uploadDate || "").localeCompare(String(a.uploadDate || "")));
+  }).concat(PIN_PROTECTED_SEO_ENTRIES).sort((a, b) => String(b.uploadDate || "").localeCompare(String(a.uploadDate || "")));
 }

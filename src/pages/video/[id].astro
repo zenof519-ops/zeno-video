@@ -14,7 +14,8 @@ const canonicalUrl = video.canonicalUrl;
 const pageTitle = video.seoTitle;
 const pageDescription = video.seoDescription;
 const thumbnailUrl = video.thumbnailUrl;
-const structuredVideo = thumbnailUrl && video.uploadDate ? {
+const requiresPin = video.requiresPin === true;
+const structuredVideo = !requiresPin && thumbnailUrl && video.uploadDate ? {
   "@context": "https://schema.org",
   "@type": "VideoObject",
   name: pageTitle,
@@ -26,7 +27,17 @@ const structuredVideo = thumbnailUrl && video.uploadDate ? {
   ...(video.contentUrl ? { contentUrl: video.contentUrl } : {}),
   ...(video.embedUrl ? { embedUrl: video.embedUrl } : {})
 } : null;
-const structuredData = structuredVideo ? JSON.stringify(structuredVideo).replace(/</g, "\\u003c") : "";
+const structuredPage = requiresPin ? {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  name: pageTitle,
+  description: pageDescription,
+  url: canonicalUrl,
+  inLanguage: "fr"
+} : null;
+const structuredData = structuredVideo || structuredPage
+  ? JSON.stringify(structuredVideo || structuredPage).replace(/</g, "\\u003c")
+  : "";
 ---
 <!doctype html>
 <html lang="fr">
@@ -37,45 +48,75 @@ const structuredData = structuredVideo ? JSON.stringify(structuredVideo).replace
     <meta name="description" content={pageDescription} />
     <meta name="robots" content="index,follow" />
     <link rel="canonical" href={canonicalUrl} />
-    <meta property="og:type" content="video.other" />
+    <meta property="og:type" content={requiresPin ? "website" : "video.other"} />
     <meta property="og:site_name" content="Zeno Video" />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={pageDescription} />
     <meta property="og:url" content={canonicalUrl} />
-    {thumbnailUrl && <meta property="og:image" content={thumbnailUrl} />}
-    <meta name="twitter:card" content={thumbnailUrl ? "summary_large_image" : "summary"} />
+    {!requiresPin && thumbnailUrl && <meta property="og:image" content={thumbnailUrl} />}
+    <meta name="twitter:card" content={!requiresPin && thumbnailUrl ? "summary_large_image" : "summary"} />
     <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={pageDescription} />
-    {thumbnailUrl && <meta name="twitter:image" content={thumbnailUrl} />}
+    {!requiresPin && thumbnailUrl && <meta name="twitter:image" content={thumbnailUrl} />}
     {structuredData && <script id="zeno-video-structured-data" type="application/ld+json" set:html={structuredData}></script>}
     <link rel="stylesheet" href={`${base}style.css?v=21`} />
-    <script is:inline src={`${base}posthog-config.js`} defer></script>
-    <script is:inline src={`${base}posthog.js?v=4`} defer></script>
-    <script is:inline src={`${base}zeno-enhancements.js?v=1`} defer></script>
-    <script is:inline src={`${base}watch.js?v=34`} defer></script>
+    {!requiresPin && <script is:inline src={`${base}posthog-config.js`} defer></script>}
+    {!requiresPin && <script is:inline src={`${base}posthog.js?v=4`} defer></script>}
+    {!requiresPin && <script is:inline src={`${base}zeno-enhancements.js?v=1`} defer></script>}
+    {requiresPin
+      ? <script is:inline src={`${base}protected-video-access.js?v=1`} defer></script>
+      : <script is:inline src={`${base}watch.js?v=35`} defer></script>}
   </head>
-  <body data-video-id={video.id} data-seo-page="true" data-canonical-url={canonicalUrl} data-seo-title={pageTitle} data-seo-description={pageDescription} data-seo-thumbnail-url={thumbnailUrl || ""}>
+  <body
+    data-video-id={video.id}
+    data-seo-page={requiresPin ? "false" : "true"}
+    data-requires-pin={requiresPin ? "true" : "false"}
+    data-category-id={requiresPin ? video.categoryId : ""}
+    data-watch-url={`${base}watch.html`}
+    data-canonical-url={canonicalUrl}
+    data-seo-title={pageTitle}
+    data-seo-description={pageDescription}
+    data-seo-thumbnail-url={thumbnailUrl || ""}
+  >
     <header><a class="brand" href={base}><b>Z</b> ZENO VIDEO</a><a href={base}>← Bibliothèque</a></header>
     <main>
       <p class="eyebrow">{video.categoryPath || "ZENO PLAYER"}</p>
       <h1 id="video-title">{video.title}</h1>
       <p id="video-description" class="intro">{video.description || pageDescription}</p>
-      <div id="player-wrap" class="player" aria-label="Lecteur vidéo"></div>
-      <p><a id="download-video" class="btn" hidden>Télécharger la vidéo</a></p>
-      <section id="comments-section" class="comments-panel" hidden aria-live="polite">
-        <div class="section-title"><h2>Commentaires</h2><span id="comments-count">0 commentaire</span></div>
-        <p class="comments-intro">Partage ton avis sur cette vidéo. Aucun compte n’est nécessaire.</p>
-        <div id="comments-list" class="comments-list"><p class="comments-empty">Chargement des commentaires…</p></div>
-        <form id="comment-form" class="comment-form">
-          <label for="comment-content">Écrire un commentaire</label>
-          <textarea id="comment-content" maxlength="2000" rows="4" required placeholder="Que penses-tu de cette vidéo ?"></textarea>
-          <label class="comment-honeypot" aria-hidden="true">Ne pas remplir<input id="comment-website" type="text" tabindex="-1" autocomplete="off" /></label>
-          <div class="comment-form-actions"><button id="comment-submit" type="submit">Envoyer le commentaire</button><button id="comment-cancel-edit" class="alt" type="button" hidden>Annuler</button></div>
-          <p id="comment-message" class="admin-message" role="status" aria-live="polite"></p>
-        </form>
-      </section>
-      <button id="copy-watch-link" type="button">Copier le lien de cette vidéo</button>
-      <p id="error-message" hidden>Vidéo introuvable.</p>
+      {requiresPin ? (
+        <section class="zeno-pin-dialog" aria-labelledby="pin-title">
+          <div class="zeno-pin-icon" aria-hidden="true">🔒</div>
+          <h2 id="pin-title">Dossier protégé</h2>
+          <p>Cette vidéo reste protégée par le code PIN de son dossier, même si tu arrives depuis Google.</p>
+          <form id="protected-pin-form">
+            <label class="sr-only" for="protected-pin-input">Code PIN</label>
+            <input id="protected-pin-input" class="zeno-pin-input" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="••••" required />
+            <button id="protected-pin-submit" class="zeno-pin-submit" type="submit">Déverrouiller et regarder</button>
+            <p id="protected-pin-error" class="zeno-pin-error" role="alert"></p>
+            <p id="protected-pin-status" class="zeno-pin-status" role="status" aria-live="polite"></p>
+          </form>
+          <p><a href={`${base}index.html`}>Retourner à la bibliothèque</a></p>
+        </section>
+      ) : (
+        <>
+          <div id="player-wrap" class="player" aria-label="Lecteur vidéo"></div>
+          <p><a id="download-video" class="btn" hidden>Télécharger la vidéo</a></p>
+          <section id="comments-section" class="comments-panel" hidden aria-live="polite">
+            <div class="section-title"><h2>Commentaires</h2><span id="comments-count">0 commentaire</span></div>
+            <p class="comments-intro">Partage ton avis sur cette vidéo. Aucun compte n’est nécessaire.</p>
+            <div id="comments-list" class="comments-list"><p class="comments-empty">Chargement des commentaires…</p></div>
+            <form id="comment-form" class="comment-form">
+              <label for="comment-content">Écrire un commentaire</label>
+              <textarea id="comment-content" maxlength="2000" rows="4" required placeholder="Que penses-tu de cette vidéo ?"></textarea>
+              <label class="comment-honeypot" aria-hidden="true">Ne pas remplir<input id="comment-website" type="text" tabindex="-1" autocomplete="off" /></label>
+              <div class="comment-form-actions"><button id="comment-submit" type="submit">Envoyer le commentaire</button><button id="comment-cancel-edit" class="alt" type="button" hidden>Annuler</button></div>
+              <p id="comment-message" class="admin-message" role="status" aria-live="polite"></p>
+            </form>
+          </section>
+          <button id="copy-watch-link" type="button">Copier le lien de cette vidéo</button>
+          <p id="error-message" hidden>Vidéo introuvable.</p>
+        </>
+      )}
     </main>
     <footer>ZENO VIDEO · Bonne séance !</footer>
   </body>
