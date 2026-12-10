@@ -2103,12 +2103,12 @@ function renderCategoryManager() {
     const siblingsForOrder = categoriesCache.filter(item => (item.parent_id || null) === (category.parent_id || null)).sort((a,b) => (Number(a.sort_order)||0)-(Number(b.sort_order)||0));
     const categoryIndex = siblingsForOrder.findIndex(item => item.id === category.id);
     orderUp.disabled = categoryIndex <= 0;
-    orderUp.hidden = adminCategorySort !== "manual";
+    orderUp.hidden = adminCategorySort !== "manual" || adminCategoryFilter !== "all";
     orderUp.addEventListener("click", () => saveCategoryOrder(category, -1, orderUp));
     const orderDown = document.createElement("button");
     orderDown.type = "button"; orderDown.className = "alt"; orderDown.textContent = "↓ Descendre";
     orderDown.disabled = categoryIndex < 0 || categoryIndex >= siblingsForOrder.length - 1;
-    orderDown.hidden = adminCategorySort !== "manual";
+    orderDown.hidden = adminCategorySort !== "manual" || adminCategoryFilter !== "all";
     orderDown.addEventListener("click", () => saveCategoryOrder(category, 1, orderDown));
     moveControls.append(parentSelect, moveCategoryButton, orderUp, orderDown);
 
@@ -2532,7 +2532,7 @@ async function loadAdminVideos() {
   } else {
     const heading = document.createElement("p");
     heading.className = "category-list-hint";
-    heading.textContent = "Vidéos sans catégorie · ouvre un dossier ci-dessus pour consulter les vidéos classées.";
+    heading.textContent = "Vidéos sans dossier et vidéos liées aux annonces · ouvre un dossier pour consulter les vidéos classées.";
     videoList.append(heading);
   }
 
@@ -2616,7 +2616,7 @@ async function loadAdminVideos() {
     const sortableVideos = visibleVideos.filter(item => !item.announcement_id);
     const videoOrderIndex = sortableVideos.findIndex(item => item.id === video.id);
     let orderControls = null;
-    if (!video.announcement_id && videoOrderIndex !== -1 && adminVideoSort === "manual") {
+    if (!video.announcement_id && videoOrderIndex !== -1 && adminVideoSort === "manual" && adminVideoFilter === "all") {
       orderControls = document.createElement("div");
       orderControls.className = "video-order-controls";
       const orderLabel = document.createElement("span");
