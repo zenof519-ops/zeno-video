@@ -2410,6 +2410,7 @@ async function loadAdminVideos() {
   for (const video of visibleVideos) {
     const card = document.createElement("article");
     card.className = "admin-video";
+    card.id = "admin-video-item-" + video.id;
 
     const title = document.createElement("h3");
     title.textContent = video.title;
@@ -4172,6 +4173,71 @@ async function permanentlyDeleteVideo(video) {
     buttons.forEach(button => button.disabled = false);
   }
 }
+
+window.zenoAdminSearchContent = (query) => {
+  const normalized = String(query || "").trim().toLocaleLowerCase("fr");
+  if (!normalized) return [];
+  const terms = normalized.split(/\\s+/).filter(Boolean);
+  const results = [];
+  for (const category of categoriesCache) {
+    const path = getCategoryPath(category);
+    const haystack = (path + " " + (category.genre || "") + " " + (category.description || "")).toLocaleLowerCase("fr");
+    if (terms.every(term => haystack.includes(term))) {
+      results.push({
+        kind: "folder",
+        id: category.id,
+        title: "▣ " + category.name,
+        detail: "Dossier · " + path
+      });
+    }
+  }
+  for (const video of adminVideosCache) {
+    const category = categoriesCache.find(item => item.id === video.category_id);
+    const path = category ? getCategoryPath(category) : "Sans dossier";
+    const haystack = (video.title + " " + (video.description || "") + " " + path).toLocaleLowerCase("fr");
+    if (terms.every(term => haystack.includes(term))) {
+      results.push({
+        kind: "video",
+        id: video.id,
+        categoryId: video.category_id || null,
+        announcementId: video.announcement_id || null,
+        title: "▶ " + video.title,
+        detail: "Vidéo · " + path
+      });
+    }
+  }
+  return results.sort((a, b) => {
+    const aExact = a.title.toLocaleLowerCase("fr").includes(normalized) ? 0 : 1;
+    const bExact = b.title.toLocaleLowerCase("fr").includes(normalized) ? 0 : 1;
+    return aExact - bExact || a.title.localeCompare(b.title, "fr");
+  });
+};
+
+window.addEventListener("zeno:admin-open-search-result", async (event) => {
+  const item = event.detail;
+  if (!item?.id) return;
+  if (item.kind === "folder") {
+    activeAdminCategoryId = null;
+    activeAdminFolderId = item.id;
+    activeAdminFolderReturnId = null;
+    window.dispatchEvent(new Event("zeno:admin-show-categories"));
+    renderCategoryManager();
+    const target = document.querySelector(".category-admin-navigation");
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
+  if (item.kind === "video") {
+    if (item.categoryId && !item.announcementId) {
+      await openAdminCategoryVideos(item.categoryId, true);
+    } else {
+      activeAdminCategoryId = null;
+      activeAdminFolderReturnId = null;
+      window.dispatchEvent(new Event("zeno:admin-show-videos"));
+      await loadAdminVideos();
+    }
+    document.getElementById("admin-video-item-" + item.id)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+});
 
 async function initializeAdmin() {
   const { data, error } = await db.auth.getSession();
