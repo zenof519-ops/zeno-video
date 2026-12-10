@@ -43,6 +43,10 @@ let categoriesCache = [];
 let adminVideosCache = [];
 let activeAdminCategoryId = null;
 let activeAdminFolderId = null;
+let adminCategorySort = "manual";
+let adminCategoryFilter = "all";
+let adminVideoSort = "manual";
+let adminVideoFilter = "all";
 let activeAdminFolderReturnId = null;
 let editingAnnouncementId = null;
 let currentAnnouncementCover = null;
@@ -1718,6 +1722,62 @@ function scrollToAdminFolder(folderId) {
   (target || categoryList)?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
+function buildAdminFolderBreadcrumbs(folderId, onNavigate) {
+  const trail = [];
+  let current = categoriesCache.find(item => item.id === folderId) || null;
+  while (current) {
+    trail.unshift(current);
+    current = current.parent_id ? categoriesCache.find(item => item.id === current.parent_id) || null : null;
+  }
+  const nav = document.createElement("nav");
+  nav.className = "admin-folder-breadcrumbs";
+  nav.setAttribute("aria-label", "Chemin du dossier");
+  const root = document.createElement("button");
+  root.type = "button";
+  root.className = "alt";
+  root.textContent = "Accueil";
+  root.addEventListener("click", () => onNavigate(null));
+  nav.append(root);
+  trail.forEach((folder, index) => {
+    const separator = document.createElement("span");
+    separator.textContent = "›";
+    separator.setAttribute("aria-hidden", "true");
+    nav.append(separator);
+    if (index === trail.length - 1) {
+      const currentLabel = document.createElement("strong");
+      currentLabel.textContent = folder.name;
+      currentLabel.setAttribute("aria-current", "location");
+      nav.append(currentLabel);
+    } else {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "alt";
+      button.textContent = folder.name;
+      button.addEventListener("click", () => onNavigate(folder.id));
+      nav.append(button);
+    }
+  });
+  return nav;
+}
+
+function createAdminSelect(labelText, options, value, onChange) {
+  const label = document.createElement("label");
+  label.className = "admin-list-control";
+  const caption = document.createElement("span");
+  caption.textContent = labelText;
+  const select = document.createElement("select");
+  options.forEach(option => {
+    const element = document.createElement("option");
+    element.value = option.value;
+    element.textContent = option.label;
+    select.append(element);
+  });
+  select.value = value;
+  select.addEventListener("change", () => onChange(select.value));
+  label.append(caption, select);
+  return label;
+}
+
 function prepareCategoryCreation(parentId = null) {
   const parent = parentId ? categoriesCache.find(item => item.id === parentId) : null;
   if (parentId && !parent) {
@@ -1751,9 +1811,23 @@ function renderCategoryManager() {
     ? categoriesCache.find(item => item.id === activeAdminFolderId) || null
     : null;
   if (activeAdminFolderId && !currentFolder) activeAdminFolderId = null;
-  const visibleCategories = categoriesCache
-    .filter(item => (item.parent_id || null) === (activeAdminFolderId || null))
-    .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) || a.name.localeCompare(b.name, "fr"));
+  let visibleCategories = categoriesCache
+    .filter(item => (item.parent_id || null) === (activeAdminFolderId || null));
+  visibleCategories = visibleCategories.filter(item => {
+    const childCount = categoriesCache.filter(child => child.parent_id === item.id).length;
+    const videoCount = adminVideosCache.filter(video => video.category_id === item.id && !video.announcement_id).length;
+    if (adminCategoryFilter === "subfolders") return childCount > 0;
+    if (adminCategoryFilter === "videos") return videoCount > 0;
+    if (adminCategoryFilter === "pin") return Boolean(item.is_pin_protected);
+    return true;
+  });
+  visibleCategories.sort((a, b) => {
+    if (adminCategorySort === "name-asc") return a.name.localeCompare(b.name, "fr");
+    if (adminCategorySort === "name-desc") return b.name.localeCompare(a.name, "fr");
+    if (adminCategorySort === "newest") return (Date.parse(b.created_at || "") || 0) - (Date.parse(a.created_at || "") || 0) || a.name.localeCompare(b.name, "fr");
+    if (adminCategorySort === "oldest") return (Date.parse(a.created_at || "") || 0) - (Date.parse(b.created_at || "") || 0) || a.name.localeCompare(b.name, "fr");
+    return (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) || a.name.localeCompare(b.name, "fr");
+  });
 
   if (currentFolder) {
     const navigation = document.createElement("div");
@@ -1775,6 +1849,11 @@ function renderCategoryManager() {
     createSubfolder.textContent = "+ Nouveau sous-dossier";
     createSubfolder.addEventListener("click", () => prepareCategoryCreation(currentFolder.id));
     navigation.append(back, heading, createSubfolder);
+    navigation.append(buildAdminFolderBreadcrumbs(currentFolder.id, folderId => {
+      activeAdminFolderId = folderId;
+      renderCategoryManager();
+      categoryList.scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
     const directVideos = adminVideosCache.filter(video =>
       video.category_id === currentFolder.id && !video.announcement_id
     );
@@ -1793,6 +1872,24 @@ function renderCategoryManager() {
     heading.textContent = "Bibliothèque principale · ouvre un dossier pour voir son contenu.";
     categoryList.append(heading);
   }
+
+  const toolbar = document.createElement("div");
+  toolbar.className = "admin-list-toolbar";
+  const filter = createAdminSelect("Afficher", [
+    { value: "all", label: "Tous les dossiers" },
+    { value: "subfolders", label: "Avec sous-dossiers" },
+    { value: "videos", label: "Avec vidéos" },
+    { value: "pin", label: "Protégés par PIN" }
+  ], adminCategoryFilter, value => { adminCategoryFilter = value; renderCategoryManager(); });
+  const sort = createAdminSelect("Trier", [
+    { value: "manual", label: "Ordre personnalisé" },
+    { value: "name-asc", label: "Nom A → Z" },
+    { value: "name-desc", label: "Nom Z → A" },
+    { value: "newest", label: "Plus récents" },
+    { value: "oldest", label: "Plus anciens" }
+  ], adminCategorySort, value => { adminCategorySort = value; renderCategoryManager(); });
+  toolbar.append(filter, sort);
+  categoryList.append(toolbar);
 
   if (!visibleCategories.length) {
     const empty = document.createElement("p");
@@ -2006,10 +2103,12 @@ function renderCategoryManager() {
     const siblingsForOrder = categoriesCache.filter(item => (item.parent_id || null) === (category.parent_id || null)).sort((a,b) => (Number(a.sort_order)||0)-(Number(b.sort_order)||0));
     const categoryIndex = siblingsForOrder.findIndex(item => item.id === category.id);
     orderUp.disabled = categoryIndex <= 0;
+    orderUp.hidden = adminCategorySort !== "manual" || adminCategoryFilter !== "all";
     orderUp.addEventListener("click", () => saveCategoryOrder(category, -1, orderUp));
     const orderDown = document.createElement("button");
     orderDown.type = "button"; orderDown.className = "alt"; orderDown.textContent = "↓ Descendre";
     orderDown.disabled = categoryIndex < 0 || categoryIndex >= siblingsForOrder.length - 1;
+    orderDown.hidden = adminCategorySort !== "manual" || adminCategoryFilter !== "all";
     orderDown.addEventListener("click", () => saveCategoryOrder(category, 1, orderDown));
     moveControls.append(parentSelect, moveCategoryButton, orderUp, orderDown);
 
@@ -2120,8 +2219,30 @@ function renderCategoryManager() {
       });
       pinControls.append(removePin);
     }
-    actions.append(openFolder, publishCategory, rename, empty, remove, permanentRemove);
-    card.append(name, hierarchy, metadataControls, coverPreview, coverControls, count, moveControls, pinControls, actions);
+    actions.append(publishCategory, rename, empty, remove, permanentRemove);
+
+    const cardHeader = document.createElement("div");
+    cardHeader.className = "category-admin-card-head";
+    const cardTitle = document.createElement("div");
+    cardTitle.className = "category-admin-card-title";
+    const visibleName = document.createElement("h3");
+    visibleName.textContent = category.name;
+    const quickMeta = document.createElement("p");
+    quickMeta.className = "category-admin-quick-meta";
+    quickMeta.textContent = count.textContent;
+    cardTitle.append(visibleName, quickMeta);
+    openFolder.classList.add("category-admin-open-quick");
+    cardHeader.append(cardTitle, openFolder);
+
+    const settings = document.createElement("details");
+    settings.className = "admin-item-details category-admin-details";
+    const settingsSummary = document.createElement("summary");
+    settingsSummary.textContent = "⚙ Paramètres et gestion";
+    const settingsBody = document.createElement("div");
+    settingsBody.className = "admin-item-details-body";
+    settingsBody.append(name, hierarchy, metadataControls, coverPreview, coverControls, moveControls, pinControls, actions);
+    settings.append(settingsSummary, settingsBody);
+    card.append(cardHeader, settings);
     categoryList.append(card);
   }
 }
@@ -2348,9 +2469,18 @@ async function loadAdminVideos() {
 
   if (activeAdminCategoryId && !categoriesCache.some(category => category.id === activeAdminCategoryId)) activeAdminCategoryId = null;
   const currentCategory = categoriesCache.find(category => category.id === activeAdminCategoryId) || null;
-  const visibleVideos = currentCategory
+  let visibleVideos = currentCategory
     ? libraryVideos.filter(video => video.category_id === currentCategory.id && !video.announcement_id)
     : libraryVideos.filter(video => !video.category_id || Boolean(video.announcement_id));
+  if (adminVideoFilter === "published") visibleVideos = visibleVideos.filter(video => video.is_published);
+  if (adminVideoFilter === "draft") visibleVideos = visibleVideos.filter(video => !video.is_published);
+  if (adminVideoFilter === "announcements") visibleVideos = visibleVideos.filter(video => Boolean(video.announcement_id));
+  if (adminVideoSort === "title-asc") visibleVideos.sort((a, b) => a.title.localeCompare(b.title, "fr"));
+  else if (adminVideoSort === "title-desc") visibleVideos.sort((a, b) => b.title.localeCompare(a.title, "fr"));
+  else if (adminVideoSort === "newest") visibleVideos.sort((a, b) => (Date.parse(b.created_at || "") || 0) - (Date.parse(a.created_at || "") || 0));
+  else if (adminVideoSort === "oldest") visibleVideos.sort((a, b) => (Date.parse(a.created_at || "") || 0) - (Date.parse(b.created_at || "") || 0));
+  else if (adminVideoSort === "views") visibleVideos.sort((a, b) => Number(b.views || 0) - Number(a.views || 0));
+  else visibleVideos.sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) || (Date.parse(b.created_at || "") || 0) - (Date.parse(a.created_at || "") || 0));
 
   if (currentCategory) {
     const navigation = document.createElement("div");
@@ -2370,6 +2500,14 @@ async function loadAdminVideos() {
     const heading = document.createElement("h3");
     heading.textContent = currentCategory.name + " · " + visibleVideos.length + (visibleVideos.length > 1 ? " vidéos" : " vidéo");
     navigation.append(back, heading);
+    navigation.append(buildAdminFolderBreadcrumbs(currentCategory.id, folderId => {
+      activeAdminFolderId = folderId;
+      activeAdminCategoryId = null;
+      activeAdminFolderReturnId = null;
+      window.dispatchEvent(new Event("zeno:admin-show-categories"));
+      renderCategoryManager();
+      categoryList.scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
     if (visibleVideos.length > 1) {
       const reverseOrderButton = document.createElement("button");
       reverseOrderButton.type = "button";
@@ -2394,10 +2532,29 @@ async function loadAdminVideos() {
   } else {
     const heading = document.createElement("p");
     heading.className = "category-list-hint";
-    heading.textContent = "Vidéos sans catégorie · ouvre un dossier ci-dessus pour consulter les vidéos classées.";
+    heading.textContent = "Vidéos sans dossier et vidéos liées aux annonces · ouvre un dossier pour consulter les vidéos classées.";
     videoList.append(heading);
   }
 
+  const videoToolbar = document.createElement("div");
+  videoToolbar.className = "admin-list-toolbar";
+  videoToolbar.append(
+    createAdminSelect("Filtrer", [
+      { value: "all", label: "Toutes les vidéos" },
+      { value: "published", label: "Publiées" },
+      { value: "draft", label: "Non publiées" },
+      { value: "announcements", label: "Liées à une annonce" }
+    ], adminVideoFilter, value => { adminVideoFilter = value; loadAdminVideos(); }),
+    createAdminSelect("Trier", [
+      { value: "manual", label: "Ordre personnalisé" },
+      { value: "title-asc", label: "Titre A → Z" },
+      { value: "title-desc", label: "Titre Z → A" },
+      { value: "newest", label: "Plus récentes" },
+      { value: "oldest", label: "Plus anciennes" },
+      { value: "views", label: "Plus de lectures" }
+    ], adminVideoSort, value => { adminVideoSort = value; loadAdminVideos(); })
+  );
+  videoList.append(videoToolbar);
   adminCount.textContent = visibleVideos.length + " vidéo(s) affichée(s)";
   if (visibleVideos.length === 0) {
     const message = document.createElement("p");
@@ -2459,7 +2616,7 @@ async function loadAdminVideos() {
     const sortableVideos = visibleVideos.filter(item => !item.announcement_id);
     const videoOrderIndex = sortableVideos.findIndex(item => item.id === video.id);
     let orderControls = null;
-    if (!video.announcement_id && videoOrderIndex !== -1) {
+    if (!video.announcement_id && videoOrderIndex !== -1 && adminVideoSort === "manual" && adminVideoFilter === "all") {
       orderControls = document.createElement("div");
       orderControls.className = "video-order-controls";
       const orderLabel = document.createElement("span");
@@ -2548,9 +2705,31 @@ async function loadAdminVideos() {
         ((video.provider || "cloudinary") !== "r2" || Boolean(video.playback_url))) {
       actions.append(permanentDeleteButton);
     }
-    card.append(title, description, views, downloads, status, categoryLabel, categoryControls);
-    if (orderControls) card.append(orderControls);
-    card.append(providerLabel, actions);
+    const quickHeader = document.createElement("div");
+    quickHeader.className = "admin-video-quick-head";
+    const quickInfo = document.createElement("div");
+    quickInfo.className = "admin-video-quick-info";
+    const quickStatus = document.createElement("span");
+    quickStatus.className = "admin-video-quick-status";
+    quickStatus.textContent = video.is_published ? "Publiée" : "Non publiée";
+    if (video.announcement_id) quickStatus.textContent = "Annonce liée";
+    quickInfo.append(title, quickStatus);
+    const quickCategory = document.createElement("p");
+    quickCategory.className = "category-admin-quick-meta";
+    quickCategory.textContent = videoCategory ? getCategoryPath(videoCategory) : (video.announcement_id ? "Vidéo liée à une annonce" : "Sans dossier");
+    quickHeader.append(quickInfo, quickCategory);
+
+    const settings = document.createElement("details");
+    settings.className = "admin-item-details video-admin-details";
+    const settingsSummary = document.createElement("summary");
+    settingsSummary.textContent = "⚙ Gérer cette vidéo";
+    const settingsBody = document.createElement("div");
+    settingsBody.className = "admin-item-details-body";
+    settingsBody.append(description, views, downloads, status, categoryLabel, categoryControls);
+    if (orderControls) settingsBody.append(orderControls);
+    settingsBody.append(providerLabel, actions);
+    settings.append(settingsSummary, settingsBody);
+    card.append(quickHeader, settings);
     videoList.append(card);
   }
 }
