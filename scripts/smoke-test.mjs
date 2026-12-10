@@ -251,6 +251,10 @@ if (leakedSecretNames.length) {
 checks.push(['Sécurité : aucun nom de secret serveur dans les scripts publics', leakedSecretNames.length === 0]);
 
 checks.push(['Noël : petit Père Noël tient dans le Z caché, surgit en diagonale rapidement, salue puis rentre doucement derrière le logo immobile', read('style.css').includes('width: 30px;') && read('style.css').includes('height: 35px;') && read('style.css').includes('left: 4px;') && read('style.css').includes('z-index: 2;') && read('style.css').includes('translate(17px, -8px)') && read('style.css').includes('animation-timing-function: cubic-bezier(.35, 0, .2, 1)') && read('style.css').includes('prefers-reduced-motion: reduce') && (read('style.css').match(/@keyframes zeno-santa-storyboard-peek/g) || []).length === 1]);
+checks.push(['Administration : dossiers compacts avec paramètres repliés, fil d’Ariane, filtres et tri', read('admin.js').includes('admin-item-details category-admin-details') && read('admin.js').includes('buildAdminFolderBreadcrumbs') && read('admin.js').includes('adminCategorySort') && read('admin.js').includes('adminCategoryFilter')]);
+checks.push(['Administration : vidéos compactes avec paramètres repliés, filtres et tri', read('admin.js').includes('admin-item-details video-admin-details') && read('admin.js').includes('buildAdminFolderBreadcrumbs') && read('admin.js').includes('adminVideoSort') && read('admin.js').includes('adminVideoFilter') && read('style.css').includes('.admin-list-toolbar')]);
+checks.push(['Administration : cache actualisé pour la bibliothèque compacte', read('admin.html').includes('admin.js?v=90') && read('admin.html').includes('style.css?v=31')]);
+
 let failed = false;
 for (const [label, passed] of checks) {
   console.log((passed ? '✓ ' : '✗ ') + label);
@@ -258,7 +262,3 @@ for (const [label, passed] of checks) {
 }
 if (failed) process.exit(1);
 console.log('Vérification des routes, ressources, scripts et garde-fous Zeno Video réussie.');
-
-  ['Administration : dossiers compacts avec paramètres repliés, fil d’Ariane, filtres et tri', read('admin.js').includes('admin-item-details category-admin-details') && read('admin.js').includes('buildAdminFolderBreadcrumbs') && read('admin.js').includes('adminCategorySort') && read('admin.js').includes('adminCategoryFilter')],
-  ['Administration : vidéos compactes avec paramètres repliés, filtres et tri', read('admin.js').includes('admin-item-details video-admin-details') && read('admin.js').includes('adminVideoSort') && read('admin.js').includes('adminVideoFilter') && read('style.css').includes('.admin-list-toolbar')],
-  ['Administration : cache actualisé pour la bibliothèque compacte', admin.includes('admin.js?v=90') && admin.includes('style.css?v=31')],
