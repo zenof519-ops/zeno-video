@@ -4177,7 +4177,7 @@ async function permanentlyDeleteVideo(video) {
 window.zenoAdminSearchContent = (query) => {
   const normalized = String(query || "").trim().toLocaleLowerCase("fr");
   if (!normalized) return [];
-  const terms = normalized.split(/\\s+/).filter(Boolean);
+  const terms = normalized.split(/\s+/).filter(Boolean);
   const results = [];
   for (const category of categoriesCache) {
     const path = getCategoryPath(category);
