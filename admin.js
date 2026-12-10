@@ -2099,14 +2099,14 @@ function renderCategoryManager() {
       saveCategoryParent(category, parentSelect.value, moveCategoryButton);
     });
     const orderUp = document.createElement("button");
-    orderUp.type = "button"; orderUp.className = "alt"; orderUp.textContent = "↑ Monter";
+    orderUp.type = "button"; orderUp.className = "alt"; orderUp.textContent = "↑"; orderUp.setAttribute("aria-label", "Monter le dossier " + category.name + " dans l’ordre public");
     const siblingsForOrder = categoriesCache.filter(item => (item.parent_id || null) === (category.parent_id || null)).sort((a,b) => (Number(a.sort_order)||0)-(Number(b.sort_order)||0));
     const categoryIndex = siblingsForOrder.findIndex(item => item.id === category.id);
     orderUp.disabled = categoryIndex <= 0;
     orderUp.hidden = adminCategorySort !== "manual" || adminCategoryFilter !== "all";
     orderUp.addEventListener("click", () => saveCategoryOrder(category, -1, orderUp));
     const orderDown = document.createElement("button");
-    orderDown.type = "button"; orderDown.className = "alt"; orderDown.textContent = "↓ Descendre";
+    orderDown.type = "button"; orderDown.className = "alt"; orderDown.textContent = "↓"; orderDown.setAttribute("aria-label", "Descendre le dossier " + category.name + " dans l’ordre public");
     orderDown.disabled = categoryIndex < 0 || categoryIndex >= siblingsForOrder.length - 1;
     orderDown.hidden = adminCategorySort !== "manual" || adminCategoryFilter !== "all";
     orderDown.addEventListener("click", () => saveCategoryOrder(category, 1, orderDown));
@@ -2627,7 +2627,7 @@ async function loadAdminVideos() {
       const moveUp = document.createElement("button");
       moveUp.type = "button";
       moveUp.className = "alt";
-      moveUp.textContent = "↑ Monter";
+      moveUp.textContent = "↑";
       moveUp.disabled = videoOrderIndex === 0;
       moveUp.setAttribute("aria-label", "Monter " + video.title + " dans l’ordre public");
       moveUp.addEventListener("click", async () => {
@@ -2641,7 +2641,7 @@ async function loadAdminVideos() {
       const moveDown = document.createElement("button");
       moveDown.type = "button";
       moveDown.className = "alt";
-      moveDown.textContent = "↓ Descendre";
+      moveDown.textContent = "↓";
       moveDown.disabled = videoOrderIndex === sortableVideos.length - 1;
       moveDown.setAttribute("aria-label", "Descendre " + video.title + " dans l’ordre public");
       moveDown.addEventListener("click", async () => {
