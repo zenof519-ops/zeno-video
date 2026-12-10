@@ -64,12 +64,21 @@
       ["Connecter Dropbox","Connexion du compte pour les mesures","hosting","connect-dropbox","dropbox connecter"],
       ["Réinitialiser les statistiques globales","Action sensible du tableau de bord","overview","reset-all-stats","réinitialiser reset statistiques"]
     ];
-    const run=item=>{if(item[2]==="url"){window.location.href=item[3];return;}go(item[2],item[3]||null);results.hidden=true;search.value="";};
+    const closeResults=()=>{results.hidden=true;};
+    const runCommand=item=>{if(item[2]==="url"){window.location.href=item[3];return;}go(item[2],item[3]||null);closeResults();search.value="";};
+    const appendResult=(titleText,detailText,onClick)=>{
+      const button=document.createElement("button");button.type="button";button.className="admin-search-result";button.setAttribute("role","option");
+      const title=document.createElement("span");title.textContent=titleText;
+      const detail=document.createElement("small");detail.textContent=detailText;
+      button.append(title,detail);button.addEventListener("click",()=>{onClick();closeResults();search.value="";});results.append(button);
+    };
     const render=()=>{
-      const query=(search.value||"").trim().toLocaleLowerCase("fr");results.replaceChildren();if(!query){results.hidden=true;return;}
-      const matches=commands.filter(item=>item.join(" ").toLocaleLowerCase("fr").includes(query)).slice(0,8);
-      if(!matches.length){const empty=document.createElement("div");empty.className="admin-search-result";empty.textContent="Aucune rubrique ou action trouvée";results.append(empty);}
-      matches.forEach(item=>{const button=document.createElement("button");button.type="button";button.className="admin-search-result";button.setAttribute("role","option");const title=document.createElement("span");title.textContent=item[0];const detail=document.createElement("small");detail.textContent=item[1];button.append(title,detail);button.addEventListener("click",()=>run(item));results.append(button);});
+      const query=(search.value||"").trim().toLocaleLowerCase("fr");results.replaceChildren();if(!query){closeResults();return;}
+      const commandMatches=commands.filter(item=>item.join(" ").toLocaleLowerCase("fr").includes(query)).slice(0,5);
+      const contentMatches=typeof window.zenoAdminSearchContent==="function" ? window.zenoAdminSearchContent(query).slice(0,7) : [];
+      commandMatches.forEach(item=>appendResult(item[0], "Action · "+item[1],()=>runCommand(item)));
+      contentMatches.forEach(item=>appendResult(item.title,item.detail,()=>window.dispatchEvent(new CustomEvent("zeno:admin-open-search-result",{detail:item}))));
+      if(!commandMatches.length&&!contentMatches.length){const empty=document.createElement("div");empty.className="admin-search-result";empty.textContent="Aucun dossier, vidéo, rubrique ou action trouvé";results.append(empty);}
       results.hidden=false;
     };
     search?.addEventListener("input",render);
