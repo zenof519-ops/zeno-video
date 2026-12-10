@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="style.css?v=30">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mux/upchunk@3" defer></script>
-  <script src="admin.js?v=87" defer></script>
+  <script src="admin.js?v=88" defer></script>
   <script src="announcement-admin.js?v=11" defer></script>
   <script src="admin-navigation.js?v=3" defer></script>
   <script src="zeno-enhancements.js?v=4" defer></script>
@@ -325,6 +325,7 @@
           <span class="cover-help">Dossiers de ta vidéothèque</span>
         </div>
         <p class="cover-help">Crée tes propres catégories, renomme-les, déplace les vidéos existantes ou retire-les d'un dossier. Supprimer une catégorie ne supprime jamais les vidéos.</p>
+        <p id="category-form-context" class="cover-help category-form-context" aria-live="polite" hidden></p>
         <form id="category-form" class="admin-form category-create-form">
           <label>Nom de la nouvelle catégorie
             <input type="text" id="category-name" maxlength="80" placeholder="Ex. DBS Beerus Remake" required>

@@ -1718,6 +1718,25 @@ function scrollToAdminFolder(folderId) {
   (target || categoryList)?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
+function prepareCategoryCreation(parentId = null) {
+  const parent = parentId ? categoriesCache.find(item => item.id === parentId) : null;
+  if (parentId && !parent) {
+    showMessage(categoryMessage, "Impossible de créer le sous-dossier : le dossier parent est introuvable.");
+    return;
+  }
+  const parentSelect = document.getElementById("category-parent-id");
+  if (parentSelect) parentSelect.value = parentId || "";
+  const context = document.getElementById("category-form-context");
+  if (context) {
+    context.hidden = !parent;
+    context.textContent = parent ? "Nouveau sous-dossier dans : " + getCategoryPath(parent) : "";
+  }
+  const submit = categoryForm?.querySelector('button[type="submit"]');
+  if (submit) submit.textContent = parent ? "Créer le sous-dossier" : "Créer la catégorie";
+  categoryForm?.scrollIntoView({ behavior: "smooth", block: "start" });
+  categoryNameInput?.focus({ preventScroll: true });
+}
+
 function renderCategoryManager() {
   if (!categoryList) return;
   categoryList.replaceChildren();
@@ -1750,7 +1769,12 @@ function renderCategoryManager() {
     });
     const heading = document.createElement("h3");
     heading.textContent = currentFolder.name;
-    navigation.append(back, heading);
+    const createSubfolder = document.createElement("button");
+    createSubfolder.type = "button";
+    createSubfolder.className = "alt category-admin-create-subfolder";
+    createSubfolder.textContent = "+ Nouveau sous-dossier";
+    createSubfolder.addEventListener("click", () => prepareCategoryCreation(currentFolder.id));
+    navigation.append(back, heading, createSubfolder);
     const directVideos = adminVideosCache.filter(video =>
       video.category_id === currentFolder.id && !video.announcement_id
     );
@@ -2165,7 +2189,16 @@ categoryForm?.addEventListener("submit", async event => {
     if (categoryGenreInput) categoryGenreInput.value = "";
     if (categoryDescriptionInput) categoryDescriptionInput.value = "";
     if (categoryReleaseYearInput) categoryReleaseYearInput.value = "";
-    if (parentSelect) parentSelect.value = "";
+    activeAdminFolderId = parentId || null;
+    if (parentSelect) parentSelect.value = parentId || "";
+    const formContext = document.getElementById("category-form-context");
+    const createdParent = parentId ? categoriesCache.find(item => item.id === parentId) : null;
+    if (formContext) {
+      formContext.hidden = !createdParent;
+      formContext.textContent = createdParent ? "Nouveau sous-dossier dans : " + getCategoryPath(createdParent) : "";
+    }
+    const categorySubmit = categoryForm.querySelector('button[type="submit"]');
+    if (categorySubmit) categorySubmit.textContent = parentId ? "Créer le sous-dossier" : "Créer la catégorie";
     showMessage(categoryMessage, "Catégorie « " + data.name + " » créée.");
     if (getCroppedCoverFile(categoryCoverFileInput)) {
       try {
