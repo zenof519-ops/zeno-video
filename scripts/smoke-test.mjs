@@ -258,3 +258,7 @@ for (const [label, passed] of checks) {
 }
 if (failed) process.exit(1);
 console.log('Vérification des routes, ressources, scripts et garde-fous Zeno Video réussie.');
+
+  ['Administration : dossiers compacts avec paramètres repliés, fil d’Ariane, filtres et tri', read('admin.js').includes('admin-item-details category-admin-details') && read('admin.js').includes('buildAdminFolderBreadcrumbs') && read('admin.js').includes('adminCategorySort') && read('admin.js').includes('adminCategoryFilter')],
+  ['Administration : vidéos compactes avec paramètres repliés, filtres et tri', read('admin.js').includes('admin-item-details video-admin-details') && read('admin.js').includes('adminVideoSort') && read('admin.js').includes('adminVideoFilter') && read('style.css').includes('.admin-list-toolbar')],
+  ['Administration : cache actualisé pour la bibliothèque compacte', admin.includes('admin.js?v=90') && admin.includes('style.css?v=31')],
