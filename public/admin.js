@@ -2102,14 +2102,28 @@ function renderCategoryManager() {
   }
 }
 
-async function uploadCategoryCover(file, provider) {
+async function uploadCategoryCover(file, provider, progressTarget = categoryMessage) {
   if (!file || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Choisis une couverture JPG, PNG ou WebP.");
   if (provider === "cloudinary") {
     const uploaded = await uploadToCloudinary(file, "image", "Envoi de la couverture de catégorie vers Cloudinary…");
     return { cover_url: uploaded.secure_url, cover_provider: "cloudinary", cover_cloudinary_public_id: uploaded.public_id, cover_imagekit_file_id: null };
   }
-  const uploaded = await uploadToImageKit(file);
+  showMessage(progressTarget, "Envoi de la couverture du dossier vers ImageKit…");
+  const uploaded = await uploadToImageKit(file, progressTarget);
   return { cover_url: uploaded.url, cover_provider: "imagekit", cover_cloudinary_public_id: null, cover_imagekit_file_id: uploaded.fileId };
+}
+
+async function persistCategoryCover(categoryId, coverData) {
+  const { data, error } = await db.from("video_categories")
+    .update(coverData)
+    .eq("id", categoryId)
+    .select("id,cover_url,cover_provider,cover_imagekit_file_id,cover_cloudinary_public_id")
+    .single();
+  if (error) throw new Error("Image envoyée, mais Supabase n’a pas confirmé son enregistrement : " + error.message);
+  if (!data?.cover_url || data.cover_url !== coverData.cover_url) {
+    throw new Error("L’hébergeur a reçu l’image, mais Supabase n’a pas renvoyé la couverture enregistrée. Réessaie depuis le dossier.");
+  }
+  return data;
 }
 
 async function saveCategoryCover(category, fileInput, providerSelect, button) {
@@ -2118,9 +2132,9 @@ async function saveCategoryCover(category, fileInput, providerSelect, button) {
   button.disabled = true;
   try {
     showMessage(categoryMessage, "Préparation de la couverture de « " + category.name + " »…");
-    const coverData = await uploadCategoryCover(file, providerSelect.value);
-    const { error } = await db.from("video_categories").update(coverData).eq("id", category.id);
-    if (error) throw new Error("Image envoyée, mais l'enregistrement Supabase a échoué : " + error.message);
+    const coverData = await uploadCategoryCover(file, providerSelect.value, categoryMessage);
+    showMessage(categoryMessage, "Image reçue. Enregistrement et vérification dans Supabase…");
+    await persistCategoryCover(category.id, coverData);
     croppedCoverFiles.delete(fileInput);
     fileInput.value = "";
     showMessage(categoryMessage, "Couverture de « " + category.name + " » enregistrée.");
@@ -2153,11 +2167,11 @@ categoryForm?.addEventListener("submit", async event => {
     if (categoryReleaseYearInput) categoryReleaseYearInput.value = "";
     if (parentSelect) parentSelect.value = "";
     showMessage(categoryMessage, "Catégorie « " + data.name + " » créée.");
-    if (categoryCoverFileInput?.files?.[0]) {
+    if (getCroppedCoverFile(categoryCoverFileInput)) {
       try {
-        const coverData = await uploadCategoryCover(getCroppedCoverFile(categoryCoverFileInput), categoryCoverProviderSelect?.value || "imagekit");
-        const { error: coverError } = await db.from("video_categories").update(coverData).eq("id", data.id);
-        if (coverError) throw new Error(coverError.message);
+        const coverData = await uploadCategoryCover(getCroppedCoverFile(categoryCoverFileInput), categoryCoverProviderSelect?.value || "imagekit", categoryMessage);
+        showMessage(categoryMessage, "Image reçue. Enregistrement et vérification dans Supabase…");
+        await persistCategoryCover(data.id, coverData);
         showMessage(categoryMessage, "Catégorie « " + data.name + " » créée avec sa couverture.");
       } catch (coverError) { showMessage(categoryMessage, "Catégorie créée, mais sa couverture n'a pas pu être enregistrée : " + coverError.message); }
     }
@@ -2928,7 +2942,7 @@ async function uploadToCloudinary(file, resourceType, progressMessage) {
   });
 }
 
-async function uploadToImageKit(file) {
+async function uploadToImageKit(file, progressTarget = videoMessage) {
   const { data: auth, error: authError } = await db.functions.invoke("imagekit-upload-auth", { body: {} });
   if (authError) {
     let details = authError.message || "Impossible d'obtenir l'autorisation ImageKit.";
@@ -2959,7 +2973,7 @@ async function uploadToImageKit(file) {
     xhr.timeout = 300000;
     xhr.upload.addEventListener("progress", event => {
       const percent = event.lengthComputable ? Math.round((event.loaded / event.total) * 100) : null;
-      showMessage(videoMessage, percent === null ? "Envoi de la miniature vers ImageKit…" : "Envoi de la miniature vers ImageKit : " + percent + "%");
+      showMessage(progressTarget || videoMessage, percent === null ? "Envoi vers ImageKit…" : percent >= 100 ? "Envoi terminé : confirmation d’ImageKit en cours…" : "Envoi vers ImageKit : " + percent + "%");
     });
     xhr.addEventListener("load", () => {
       let uploaded;
@@ -2973,6 +2987,7 @@ async function uploadToImageKit(file) {
         reject(new Error("ImageKit n'a pas renvoyé l'URL publique attendue."));
         return;
       }
+      showMessage(progressTarget || videoMessage, "ImageKit a confirmé l’envoi. Enregistrement dans Zeno Video…");
       resolve(uploaded);
     });
     xhr.addEventListener("error", () => reject(new Error("Connexion interrompue pendant l'envoi vers ImageKit.")));
