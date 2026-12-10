@@ -2110,7 +2110,7 @@ function renderCategoryManager() {
     orderDown.disabled = categoryIndex < 0 || categoryIndex >= siblingsForOrder.length - 1;
     orderDown.hidden = adminCategorySort !== "manual" || adminCategoryFilter !== "all";
     orderDown.addEventListener("click", () => saveCategoryOrder(category, 1, orderDown));
-    moveControls.append(parentSelect, moveCategoryButton, orderUp, orderDown);
+    moveControls.append(parentSelect, moveCategoryButton);
 
     const actions = document.createElement("div");
     actions.className = "admin-actions";
@@ -2232,7 +2232,10 @@ function renderCategoryManager() {
     quickMeta.textContent = count.textContent;
     cardTitle.append(visibleName, quickMeta);
     openFolder.classList.add("category-admin-open-quick");
-    cardHeader.append(cardTitle, openFolder);
+    const categoryOrderControls = document.createElement("div");
+    categoryOrderControls.className = "admin-quick-order-controls";
+    categoryOrderControls.append(orderUp, orderDown);
+    cardHeader.append(cardTitle, categoryOrderControls, openFolder);
 
     const settings = document.createElement("details");
     settings.className = "admin-item-details category-admin-details";
@@ -2717,6 +2720,7 @@ async function loadAdminVideos() {
     const quickCategory = document.createElement("p");
     quickCategory.className = "category-admin-quick-meta";
     quickCategory.textContent = videoCategory ? getCategoryPath(videoCategory) : (video.announcement_id ? "Vidéo liée à une annonce" : "Sans dossier");
+    if (orderControls) quickHeader.append(orderControls);
     quickHeader.append(quickInfo, quickCategory);
 
     const settings = document.createElement("details");
@@ -2726,7 +2730,6 @@ async function loadAdminVideos() {
     const settingsBody = document.createElement("div");
     settingsBody.className = "admin-item-details-body";
     settingsBody.append(description, views, downloads, status, categoryLabel, categoryControls);
-    if (orderControls) settingsBody.append(orderControls);
     settingsBody.append(providerLabel, actions);
     settings.append(settingsSummary, settingsBody);
     card.append(quickHeader, settings);
