@@ -224,7 +224,7 @@ checks.push(['Annonces publiques : le lecteur reconnaît YouTube et utilise yout
 checks.push(['Annonce publique : hashtags colorés et liens de source externes rendus de façon sûre', read('announcement-viewer.js').includes('function renderAnnouncementDescription') && read('announcement-viewer.js').includes('announcement-hashtag') && read('announcement-viewer.js').includes('announcement-source-link') && read('announcement-viewer.js').includes('noopener noreferrer')]);
 checks.push(['Annonce publique : fiche dédiée au titre et à la description avec palette dorée distincte', announcementViewer.includes('class="announcement-card"') && announcementViewer.includes('class="announcement-title"') && read('style.css').includes('.announcement-card') && read('style.css').includes('.announcement-description')]);
 checks.push(['Formulaires annonce : syntaxe des hashtags, sources et liens expliquée à la saisie', announcementAdmin.includes('Source : Nom | https://exemple.com') && admin.includes('Source : Nom | https://exemple.com')]);
-checks.push(['Annonces : les scripts YouTube utilisent leurs nouvelles versions de cache', announcementAdmin.includes('announcement-admin.js?v=11') && announcementViewer.includes('announcement-viewer.js?v=5')]);
+checks.push(['Annonces : les scripts YouTube utilisent leurs nouvelles versions de cache', announcementAdmin.includes('announcement-admin.js?v=11') && announcementViewer.includes('announcement-viewer.js?v=6')]);
 
 // Le build Astro copie les fichiers JavaScript publics sans les compiler.
 // On les analyse donc explicitement pour détecter les erreurs de syntaxe avant déploiement.
