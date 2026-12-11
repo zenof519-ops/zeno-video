@@ -117,7 +117,7 @@ const checks = [
   ['Annonces Mux : création d’un envoi associé à l’annonce', read('announcement-admin.js').includes('mux-create-upload') && read('announcement-admin.js').includes('announcement_id:created.id') && read('announcement-admin.js').includes('mux-pending:')],
   ['Annonces Mux : webhook synchronise le lecteur et la publication publique', muxWebhookFunction.includes('syncAnnouncementMuxState') && muxWebhookFunction.includes('video_url: videoUrl') && muxWebhookFunction.includes('is_published: true')],
   ['Annonce publique : état de traitement Mux affiché', read('announcement-viewer.js').includes('mux-pending:') && read('announcement-viewer.js').includes('mux-error')],
-  ['Annonce publique : lecteur mis à jour dans le build', announcementViewer.includes('announcement-viewer.js?v=4')],
+  ['Annonce publique : lecteur mis à jour dans le build', announcementViewer.includes('announcement-viewer.js?v=5')],
   ['PostHog : configuration publique présente dans le build', existsSync(join(root, 'posthog-config.js'))],
   ['PostHog : SDK chargé depuis le CDN officiel et collecte Web Vitals activée', read('posthog.js').includes('replace(".i.posthog.com", "-assets.i.posthog.com")') && read('posthog.js').includes('capture_performance: { web_vitals: true }')],
   ['PostHog : SDK chargé sur la page d’accueil', home.includes('posthog-config.js') && home.includes('posthog.js?v=4')],
