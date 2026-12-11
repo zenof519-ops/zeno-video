@@ -228,6 +228,8 @@ checks.push(['Annonce publique : fiche dédiée au titre et à la description av
 checks.push(['Formulaires annonce : syntaxe des hashtags, sources et liens expliquée à la saisie', announcementAdmin.includes('Source : Nom | https://exemple.com') && admin.includes('Source : Nom | https://exemple.com')]);
 checks.push(['Annonces : les scripts YouTube utilisent leurs nouvelles versions de cache', announcementAdmin.includes('announcement-admin.js?v=11') && announcementViewer.includes('announcement-viewer.js?v=6')]);
 
+checks.push(['Bibliothèque publique : catégorie et sous-dossier conservés après actualisation, retour accueil réinitialisé', read('library.js').includes('function updateCategoryUrl(categoryId)') && read('library.js').includes('nextUrl.searchParams.set("category", categoryId)') && read('library.js').includes('nextUrl.searchParams.delete("category")') && read('library.js').includes('updateCategoryUrl(category.id);') && read('library.js').includes('function renderHome() {\\n      updateCategoryUrl(null);') && home.includes('library.js?v=44') && rootHome.includes('library.js?v=44') && readFileSync('src/pages/index.astro', 'utf8').includes('library.js?v=44')]);
+
 // Le build Astro copie les fichiers JavaScript publics sans les compiler.
 // On les analyse donc explicitement pour détecter les erreurs de syntaxe avant déploiement.
 for (const file of browserScripts) {
