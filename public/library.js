@@ -64,6 +64,15 @@ async function loadVideos() {
     const getCategoryChildren = (parentId, source = publicCategories) =>
       source.filter(item => (item.parent_id || null) === (parentId || null))
         .sort((a,b) => (Number(a.sort_order)||0)-(Number(b.sort_order)||0) || a.name.localeCompare(b.name,"fr"));
+
+    function updateCategoryUrl(categoryId) {
+      const nextUrl = new URL(window.location.href);
+      if (categoryId) nextUrl.searchParams.set("category", categoryId);
+      else nextUrl.searchParams.delete("category");
+      if (nextUrl.href !== window.location.href) {
+        window.history.replaceState(window.history.state, "", nextUrl);
+      }
+    }
     window.ZenoLibraryMenu?.setCategories(publicCategories);
     grid.replaceChildren();
 
@@ -221,6 +230,7 @@ async function loadVideos() {
     }
 
     function renderHome() {
+      updateCategoryUrl(null);
       categoryFilters.replaceChildren();
       categoryFilters.hidden = false;
       const rootCategories = getCategoryChildren(null);
@@ -344,6 +354,7 @@ async function loadVideos() {
     }
 
     function renderCategory(category, access = null) {
+      updateCategoryUrl(category.id);
       categoryFilters.replaceChildren();
       categoryFilters.hidden = false;
       const categorySource = access?.categories || publicCategories;
