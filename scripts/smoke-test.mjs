@@ -217,6 +217,11 @@ const checks = [
   ['Commentaires : index de la clé étrangère visiteur présent', readFileSync('supabase/migrations/20261121100855_index_video_comment_visitors.sql', 'utf8').includes('video_comments_visitor_id_idx')],
 ]; 
 
+checks.push(['Annonces : YouTube est proposé comme hébergeur avec saisie de lien et aide YouTube Studio', announcementAdmin.includes('value="youtube"') && announcementAdmin.includes('id="youtube-source"') && announcementAdmin.includes('youtube.com/upload')]);
+checks.push(['Annonces : les liens YouTube standards sont validés et normalisés en lecteur sans cookie', read('announcement-admin.js').includes('function normalizeYouTubeEmbedUrl') && read('announcement-admin.js').includes('youtu.be') && read('announcement-admin.js').includes('youtube-nocookie.com/embed/')]);
+checks.push(['Annonces publiques : le lecteur reconnaît YouTube et utilise youtube-nocookie.com', read('announcement-viewer.js').includes('function getYouTubeVideoId') && read('announcement-viewer.js').includes('provider === "youtube"') && read('announcement-viewer.js').includes('youtube-nocookie.com/embed/')]);
+checks.push(['Annonces : les scripts YouTube utilisent leurs nouvelles versions de cache', announcementAdmin.includes('announcement-admin.js?v=11') && announcementViewer.includes('announcement-viewer.js?v=5')]);
+
 // Le build Astro copie les fichiers JavaScript publics sans les compiler.
 // On les analyse donc explicitement pour détecter les erreurs de syntaxe avant déploiement.
 for (const file of browserScripts) {
