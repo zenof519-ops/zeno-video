@@ -218,6 +218,7 @@ const checks = [
 ]; 
 
 checks.push(['Annonces : YouTube est proposé comme hébergeur avec saisie de lien et aide YouTube Studio', announcementAdmin.includes('value="youtube"') && announcementAdmin.includes('id="youtube-source"') && announcementAdmin.includes('youtube.com/upload')]);
+checks.push(['Administration intégrée : YouTube est proposé dans la liste des hébergeurs vidéo avec son champ de lien dédié', admin.includes('id="announcement-manager-video-provider"') && admin.includes('<option value="youtube">YouTube — lien de vidéo (annonces)</option>') && admin.includes('id="announcement-manager-youtube-fields"') && admin.includes('id="announcement-manager-youtube-source"') && admin.includes('youtube.com/upload')]);
 checks.push(['Annonces : les liens YouTube standards sont validés et normalisés en lecteur sans cookie', read('announcement-admin.js').includes('function normalizeYouTubeEmbedUrl') && read('announcement-admin.js').includes('youtu.be') && read('announcement-admin.js').includes('youtube-nocookie.com/embed/')]);
 checks.push(['Annonces publiques : le lecteur reconnaît YouTube et utilise youtube-nocookie.com', read('announcement-viewer.js').includes('function getYouTubeVideoId') && read('announcement-viewer.js').includes('provider === "youtube"') && read('announcement-viewer.js').includes('youtube-nocookie.com/embed/')]);
 checks.push(['Annonces : les scripts YouTube utilisent leurs nouvelles versions de cache', announcementAdmin.includes('announcement-admin.js?v=11') && announcementViewer.includes('announcement-viewer.js?v=5')]);
