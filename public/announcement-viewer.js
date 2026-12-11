@@ -62,6 +62,64 @@ function getYouTubeVideoId(value) {
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) throw new Error("Identifiant de vidéo YouTube invalide.");
   return videoId;
 }
+function appendDescriptionInline(parent, text) {
+  const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(#[\p{L}\p{N}_]+)/gu;
+  let cursor = 0;
+  for (const match of text.matchAll(pattern)) {
+    if (match.index > cursor) parent.append(document.createTextNode(text.slice(cursor, match.index)));
+    if (match[1]) {
+      let url;
+      try { url = new URL(match[2]); } catch {}
+      if (url && ["https:", "http:"].includes(url.protocol)) {
+        const link = document.createElement("a");
+        link.className = "announcement-inline-link";
+        link.href = url.toString();
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = match[1];
+        parent.append(link);
+      } else parent.append(document.createTextNode(match[0]));
+    } else {
+      const tag = document.createElement("span");
+      tag.className = "announcement-hashtag";
+      tag.textContent = match[0];
+      parent.append(tag);
+    }
+    cursor = match.index + match[0].length;
+  }
+  if (cursor < text.length) parent.append(document.createTextNode(text.slice(cursor)));
+}
+function renderAnnouncementDescription(container, value) {
+  container.replaceChildren();
+  const lines = String(value || "").replace(/\r\n?/g, "\n").split("\n");
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      const spacer = document.createElement("div");
+      spacer.className = "announcement-description-spacer";
+      spacer.setAttribute("aria-hidden", "true");
+      container.append(spacer);
+      continue;
+    }
+    const source = line.match(/^Source\s*:\s*(?:(.*?)\s*\|\s*)?(https?:\/\/\S+)$/i);
+    const paragraph = document.createElement("p");
+    if (source) {
+      const rawUrl = source[2].replace(/[),.;!?]+$/, "");
+      let url;
+      try { url = new URL(rawUrl); } catch {}
+      if (url && ["https:", "http:"].includes(url.protocol)) {
+        const anchor = document.createElement("a");
+        anchor.className = "announcement-source-link";
+        anchor.href = url.toString();
+        anchor.target = "_blank";
+        anchor.rel = "noopener noreferrer";
+        anchor.textContent = "Source : " + (source[1]?.trim() || url.hostname.replace(/^www\./, ""));
+        paragraph.append(anchor);
+      } else appendDescriptionInline(paragraph, line);
+    } else appendDescriptionInline(paragraph, line);
+    container.append(paragraph);
+  }
+}
 function getMuxId(value) {
   const match = value.match(/(?:stream\.mux\.com\/|player\.mux\.com\/)([A-Za-z0-9_-]+)/i);
   return match ? match[1] : value;
@@ -77,7 +135,7 @@ async function loadAnnouncement() {
     if (!item) throw new Error("Cette annonce n’existe pas ou a été masquée.");
     document.title = item.title + " — Zeno Video";
     document.getElementById("title").textContent = item.title;
-    document.getElementById("description").textContent = item.description || "";
+    renderAnnouncementDescription(document.getElementById("description"), item.description);
     document.getElementById("schedule").textContent = item.scheduled_for
       ? "Sortie prévue le " + new Date(item.scheduled_for).toLocaleString("fr-FR") + "."
       : (item.media_type === "video" ? "Aperçu vidéo de cette annonce." : "");
