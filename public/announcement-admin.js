@@ -39,6 +39,7 @@ const deepStorageSource = getManagerElement("deepstorage-source");
 const deepStorageStatusElement = getManagerElement("deepstorage-status");
 const bunnySource = getManagerElement("bunny-source");
 const bunnyDownloadSource = getManagerElement("bunny-download-source");
+const youtubeSource = getManagerElement("youtube-source");
 const r2File = getManagerElement("r2-file");
 const r2StatusElement = getManagerElement("r2-status");
 const saveButton = getManagerElement("save-button");
@@ -127,7 +128,7 @@ function updateMediaFields(){
 }
 function updateProviderFields(){
   const provider=providerSelect.value;
-  for(const name of ["cloudinary","mux","vioo","dropbox","onedrive","deepstorage","bunny","r2"]){
+  for(const name of ["cloudinary","mux","vioo","dropbox","onedrive","deepstorage","bunny","youtube","r2"]){
     getManagerElement(name+"-fields").classList.toggle("admin-hidden",provider!==name);
   }
   deepStorageFile.disabled=provider!=="deepstorage"||!deepStorageStatus.available;
@@ -135,6 +136,7 @@ function updateProviderFields(){
   cloudinaryFile.disabled=provider!=="cloudinary";
   bunnySource.disabled=provider!=="bunny";
   bunnyDownloadSource.disabled=provider!=="bunny";
+  youtubeSource.disabled=provider!=="youtube";
   r2File.disabled=provider!=="r2";
   if(provider!=="r2")r2File.value="";
   if(provider==="deepstorage")checkDeepStorageAvailability(false);
@@ -177,6 +179,21 @@ function normalizeViooEmbedUrl(value){
   const match=url.pathname.match(/^\/embed\/([A-Za-z0-9_-]+)\/?$/);
   if(!match)throw new Error("Utilise le lien du lecteur Vioo au format https://vioo.cc/embed/IDENTIFIANT.");
   return "https://vioo.cc/embed/"+match[1];
+}
+function normalizeYouTubeEmbedUrl(value){
+  const raw=String(value||"").trim();
+  if(!raw)throw new Error("Colle un lien de vidéo YouTube.");
+  let url;try{url=new URL(raw);}catch{throw new Error("Le lien YouTube n’est pas une URL valide.");}
+  if(url.protocol!=="https:"||!["youtube.com","www.youtube.com","m.youtube.com","youtu.be","youtube-nocookie.com","www.youtube-nocookie.com"].includes(url.hostname))throw new Error("Utilise un lien HTTPS provenant de YouTube (youtube.com ou youtu.be).");
+  let id="";
+  if(url.hostname==="youtu.be")id=url.pathname.split("/").filter(Boolean)[0]||"";
+  else {
+    const parts=url.pathname.split("/").filter(Boolean);
+    if(url.pathname==="/watch")id=url.searchParams.get("v")||"";
+    else if(["embed","shorts","live"].includes(parts[0]))id=parts[1]||"";
+  }
+  if(!/^[A-Za-z0-9_-]{11}$/.test(id))throw new Error("Impossible de reconnaître l’identifiant de cette vidéo YouTube. Colle un lien youtube.com/watch, youtu.be, /shorts ou /live.");
+  return "https://www.youtube-nocookie.com/embed/"+id;
 }
 function normalizeDropboxUrl(value){
   let url;
@@ -770,6 +787,7 @@ async function loadAnnouncements(){
       const bunnyMatch=String(item.video_url||"").match(/\/embed\/\d+\/([^/?#]+)/);
       bunnySource.value=item.video_provider==="bunny"&&bunnyMatch?decodeURIComponent(bunnyMatch[1]):"";
       bunnyDownloadSource.value=item.video_provider==="bunny"?item.video_download_url||"":"";
+      youtubeSource.value=item.video_provider==="youtube"?item.video_url||"":"";
       coverInput.value="";
       if(currentCover){coverPreview.src=currentCover;coverPreview.classList.remove("admin-hidden");}else coverPreview.classList.add("admin-hidden");
       updateMediaFields();
@@ -1203,7 +1221,7 @@ form.addEventListener("submit",async event=>{
       else if(provider==="bunny"){
         videoUrl="https://player.mediadelivery.net/embed/"+BUNNY_LIBRARY_ID+"/"+encodeURIComponent(bunnySource.value.trim());
         videoDownloadUrl=bunnyDownloadSource.value.trim()||null;
-      }
+      }else if(provider==="youtube")videoUrl=normalizeYouTubeEmbedUrl(youtubeSource.value);
       else throw new Error("Hébergeur vidéo non pris en charge.");
     }
     const payload={title,description,cover_url:coverUrl,scheduled_for:dateValue?new Date(dateValue).toISOString():null,
