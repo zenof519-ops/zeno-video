@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="style.css?v=21">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mux/upchunk@3" defer></script>
-  <script src="announcement-admin.js?v=10" defer></script>
+  <script src="announcement-admin.js?v=11" defer></script>
 <style>
 html.announcement-embed body>header,html.announcement-embed .eyebrow,html.announcement-embed .admin-main>h1,html.announcement-embed .admin-main>.intro{display:none!important}
 html.announcement-embed .admin-main{max-width:none;margin:0;padding:12px}
@@ -71,6 +71,7 @@ if(new URLSearchParams(location.search).has("embed")){
                   <option value="onedrive">OneDrive — lecteur intégré</option>
                   <option value="deepstorage">DeepStorage — téléversement API</option>
                   <option value="bunny">Bunny Stream — lecteur adaptatif</option>
+                  <option value="youtube">YouTube — lien de vidéo (annonces)</option>
                   <option value="r2">Cloudflare R2 — stockage direct Zeno</option>
                 </select>
               </label>
@@ -125,6 +126,12 @@ if(new URLSearchParams(location.search).has("embed")){
               <label>Lien direct de téléchargement MP4 (facultatif)<input id="bunny-download-source" type="url" inputmode="url" placeholder="https://…b-cdn.net/…/play_1080p.mp4"></label>
               <p class="cover-help">La vidéo doit déjà être téléversée et traitée dans la bibliothèque Bunny de Zeno Video (811150). Le téléchargement reste facultatif : sans URL MP4 directe, aucun bouton Télécharger ne sera affiché.</p>
               <a class="btn alt" href="https://dash.bunny.net/stream" target="_blank" rel="noopener noreferrer">Ouvrir Bunny Stream ↗</a>
+            </div>
+            <div id="youtube-fields" class="admin-panel admin-hidden">
+              <h3>YouTube</h3>
+              <label>Lien de la vidéo YouTube<input id="youtube-source" type="url" inputmode="url" placeholder="https://youtu.be/XXXXXXXXXXX" autocomplete="url"></label>
+              <a class="btn alt" href="https://www.youtube.com/upload" target="_blank" rel="noopener noreferrer">Ouvrir YouTube Studio pour publier la vidéo ↗</a>
+              <p class="cover-help">Publie d’abord la vidéo sur YouTube en mode public ou non répertorié, puis colle son lien ici. Zeno affichera le lecteur intégré. Vérifie que l’intégration est autorisée dans YouTube Studio. YouTube peut afficher ses propres publicités.</p>
             </div>
             <div id="r2-fields" class="admin-panel admin-hidden">
               <h3>Cloudflare R2</h3>
