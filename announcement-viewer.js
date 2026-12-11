@@ -46,6 +46,22 @@ function getViooId(value) {
   const match = value.match(/(?:\/embed\/|\/v\/)([A-Za-z0-9_-]+)/i);
   return match ? match[1] : value;
 }
+function getYouTubeVideoId(value) {
+  let url;
+  try { url = new URL(String(value || "").trim()); } catch { throw new Error("Lien YouTube invalide."); }
+  if (url.protocol !== "https:" || !["youtube-nocookie.com","www.youtube-nocookie.com","youtube.com","www.youtube.com","m.youtube.com","youtu.be"].includes(url.hostname)) {
+    throw new Error("La source enregistrée ne provient pas de YouTube.");
+  }
+  let videoId = "";
+  if (url.hostname === "youtu.be") videoId = url.pathname.split("/").filter(Boolean)[0] || "";
+  else {
+    const parts = url.pathname.split("/").filter(Boolean);
+    if (url.pathname === "/watch") videoId = url.searchParams.get("v") || "";
+    else if (["embed","shorts","live"].includes(parts[0])) videoId = parts[1] || "";
+  }
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) throw new Error("Identifiant de vidéo YouTube invalide.");
+  return videoId;
+}
 function getMuxId(value) {
   const match = value.match(/(?:stream\.mux\.com\/|player\.mux\.com\/)([A-Za-z0-9_-]+)/i);
   return match ? match[1] : value;
@@ -135,7 +151,10 @@ async function loadAnnouncement() {
 
     launch.addEventListener("click", () => {
       let player;
-      if (provider === "mux") {
+      if (provider === "youtube") {
+        const youtubeId = getYouTubeVideoId(source);
+        player = iframePlayer("https://www.youtube-nocookie.com/embed/" + encodeURIComponent(youtubeId) + "?rel=0", item.title);
+      } else if (provider === "mux") {
         const muxId = getMuxId(source);
         if (!/^[A-Za-z0-9_-]+$/.test(muxId)) throw new Error("Playback ID Mux invalide.");
         player = iframePlayer("https://player.mux.com/" + encodeURIComponent(muxId), item.title);
