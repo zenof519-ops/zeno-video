@@ -184,7 +184,7 @@ function normalizeYouTubeEmbedUrl(value){
   const raw=String(value||"").trim();
   if(!raw)throw new Error("Colle un lien de vidéo YouTube.");
   let url;try{url=new URL(raw);}catch{throw new Error("Le lien YouTube n’est pas une URL valide.");}
-  if(url.protocol!=="https:"||!["youtube.com","www.youtube.com","m.youtube.com","youtu.be"].includes(url.hostname))throw new Error("Utilise un lien HTTPS provenant de YouTube (youtube.com ou youtu.be).");
+  if(url.protocol!=="https:"||!["youtube.com","www.youtube.com","m.youtube.com","youtu.be","youtube-nocookie.com","www.youtube-nocookie.com"].includes(url.hostname))throw new Error("Utilise un lien HTTPS provenant de YouTube (youtube.com ou youtu.be).");
   let id="";
   if(url.hostname==="youtu.be")id=url.pathname.split("/").filter(Boolean)[0]||"";
   else {
