@@ -63,7 +63,7 @@ function getYouTubeVideoId(value) {
   return videoId;
 }
 function appendDescriptionInline(parent, text) {
-  const pattern = /\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)|(#[\\p{L}\\p{N}_]+)/gu;
+  const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(#[\p{L}\p{N}_]+)/gu;
   let cursor = 0;
   for (const match of text.matchAll(pattern)) {
     if (match.index > cursor) parent.append(document.createTextNode(text.slice(cursor, match.index)));
@@ -91,7 +91,7 @@ function appendDescriptionInline(parent, text) {
 }
 function renderAnnouncementDescription(container, value) {
   container.replaceChildren();
-  const lines = String(value || "").replace(/\\r\\n?/g, "\\n").split("\\n");
+  const lines = String(value || "").replace(/\r\n?/g, "\n").split("\n");
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line) {
@@ -101,7 +101,7 @@ function renderAnnouncementDescription(container, value) {
       container.append(spacer);
       continue;
     }
-    const source = line.match(/^Source\\s*:\\s*(?:(.*?)\\s*\\|\\s*)?(https?:\\/\\/\\S+)$/i);
+    const source = line.match(/^Source\s*:\s*(?:(.*?)\s*\|\s*)?(https?:\/\/\S+)$/i);
     const paragraph = document.createElement("p");
     if (source) {
       const rawUrl = source[2].replace(/[),.;!?]+$/, "");
@@ -113,7 +113,7 @@ function renderAnnouncementDescription(container, value) {
         anchor.href = url.toString();
         anchor.target = "_blank";
         anchor.rel = "noopener noreferrer";
-        anchor.textContent = "Source : " + (source[1]?.trim() || url.hostname.replace(/^www\\./, ""));
+        anchor.textContent = "Source : " + (source[1]?.trim() || url.hostname.replace(/^www\./, ""));
         paragraph.append(anchor);
       } else appendDescriptionInline(paragraph, line);
     } else appendDescriptionInline(paragraph, line);
