@@ -28,9 +28,10 @@
     });
     const buttons=Array.from(workspace.querySelectorAll("[data-admin-page]"));
     const views=Array.from(root.querySelectorAll("[data-admin-view]"));
-    const go=(page,focus)=>{
+    const go=(page,focus,persist=true)=>{
       const target=views.find(view=>view.dataset.adminView===page);if(!target)return;
       views.forEach(view=>view.hidden=view!==target);
+      if(persist){const nextUrl=new URL(window.location.href);nextUrl.hash="admin="+page;window.history.replaceState(window.history.state,"",nextUrl);}
       buttons.forEach(button=>button.dataset.adminPage===page?button.setAttribute("aria-current","page"):button.removeAttribute("aria-current"));
       workspace.classList.remove("admin-drawer-open");document.getElementById("admin-mobile-menu")?.setAttribute("aria-expanded","false");
       if(page==="announcements")window.dispatchEvent(new Event("zeno:announcement-manager-opened"));
@@ -84,6 +85,9 @@
     search?.addEventListener("input",render);
     search?.addEventListener("keydown",event=>{if(event.key==="Escape"){results.hidden=true;search.blur();}if(event.key==="Enter"&&!results.hidden)results.querySelector("button")?.click();});
     document.addEventListener("click",event=>{if(!event.target.closest(".admin-search-wrap"))results.hidden=true;});
+    const requestedPage=new URLSearchParams(window.location.hash.replace(/^#/, "")).get("admin");
+    const initialPage=views.some(view=>view.dataset.adminView===requestedPage)?requestedPage:"overview";
+    go(initialPage,null,false);
   };
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
