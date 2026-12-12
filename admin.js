@@ -1102,9 +1102,31 @@ async function permanentlyDeleteAnnouncement(item) {
   }
 }
 
+async function moveAdminAnnouncement(itemId, direction) {
+  const index = announcementsCache.findIndex(item => item.id === itemId);
+  const targetIndex = index + direction;
+  if (index < 0 || targetIndex < 0 || targetIndex >= announcementsCache.length) return;
+  const current = announcementsCache[index];
+  const target = announcementsCache[targetIndex];
+  const currentOrder = Number(current.sort_order);
+  const targetOrder = Number(target.sort_order);
+  announcementMessage.textContent = "Mise à jour de l’ordre des annonces…";
+  const [currentResult, targetResult] = await Promise.all([
+    db.from("video_announcements").update({ sort_order: targetOrder }).eq("id", current.id),
+    db.from("video_announcements").update({ sort_order: currentOrder }).eq("id", target.id)
+  ]);
+  if (currentResult.error || targetResult.error) {
+    await loadAdminAnnouncements();
+    announcementMessage.textContent = "Impossible de modifier l’ordre : " + (currentResult.error || targetResult.error).message;
+    return;
+  }
+  await loadAdminAnnouncements();
+  announcementMessage.textContent = "Ordre des annonces mis à jour.";
+}
+
 async function loadAdminAnnouncements() {
   const [{ data: announcements, error }, { data: linkedVideos, error: linkedError }] = await Promise.all([
-    db.from("video_announcements").select("*").order("created_at", { ascending: false }),
+    db.from("video_announcements").select("*").order("sort_order", { ascending: true }).order("created_at", { ascending: false }),
     db.from("videos").select("id,title,announcement_id,is_published,provider,mux_status").not("announcement_id", "is", null)
   ]);
   if (error || linkedError) { announcementMessage.textContent = "Chargement des annonces impossible : " + (error || linkedError).message; return; }
@@ -1112,7 +1134,7 @@ async function loadAdminAnnouncements() {
   announcementCount.textContent = announcementsCache.length + " annonce(s)";
   announcementList.replaceChildren(); announcementSelect.replaceChildren();
   const none = document.createElement("option"); none.value = ""; none.textContent = "Aucune annonce — vidéo indépendante"; announcementSelect.append(none);
-  for (const item of announcementsCache) {
+  for (const [index, item] of announcementsCache.entries()) {
     const linked = (linkedVideos || []).find(video => video.announcement_id === item.id);
     const option = document.createElement("option"); option.value = item.id;
     option.textContent = item.title + (item.media_type === "video" ? " — annonce vidéo" : " — annonce photo") + (linked ? (item.media_type === "video" ? " — remplacer l’association actuelle" : " — déjà associée") : " — disponible"); option.disabled = Boolean(linked) && item.media_type !== "video" && editingVideo?.announcement_id !== item.id; announcementSelect.append(option);
@@ -1123,6 +1145,10 @@ async function loadAdminAnnouncements() {
     status.textContent = linked ? linkedStatus + " : " + linked.title : linkedStatus;
     const date = document.createElement("p"); date.textContent = item.scheduled_for ? "Sortie prévue : " + new Date(item.scheduled_for).toLocaleString("fr-FR") : "Date non définie";
     const actions = document.createElement("div"); actions.className = "admin-actions";
+    const moveUp = document.createElement("button"); moveUp.className = "alt announcement-order-button"; moveUp.textContent = "↑"; moveUp.title = "Monter l’annonce"; moveUp.setAttribute("aria-label", "Monter l’annonce " + item.title); moveUp.disabled = index === 0;
+    moveUp.addEventListener("click", () => moveAdminAnnouncement(item.id, -1));
+    const moveDown = document.createElement("button"); moveDown.className = "alt announcement-order-button"; moveDown.textContent = "↓"; moveDown.title = "Descendre l’annonce"; moveDown.setAttribute("aria-label", "Descendre l’annonce " + item.title); moveDown.disabled = index === announcementsCache.length - 1;
+    moveDown.addEventListener("click", () => moveAdminAnnouncement(item.id, 1));
     const edit = document.createElement("button"); edit.textContent = "Modifier";
     edit.addEventListener("click", () => {
       editingAnnouncementId = item.id;
@@ -1147,7 +1173,7 @@ async function loadAdminAnnouncements() {
       await permanentlyDeleteAnnouncement(item);
       remove.disabled = false;
     });
-    actions.append(edit, visibility, remove); card.append(title, status, date, actions); announcementList.append(card);
+    actions.append(moveUp, moveDown, edit, visibility, remove); card.append(title, status, date, actions); announcementList.append(card);
   }
   if (!announcementsCache.length) announcementList.textContent = "Aucune annonce pour le moment.";
 }
@@ -1178,7 +1204,7 @@ announcementForm.addEventListener("submit", async event => {
     const payload = { title, description, cover_url: coverUrl, scheduled_for: dateValue ? new Date(dateValue).toISOString() : null, updated_at: new Date().toISOString() };
     const result = editingAnnouncementId
       ? await db.from("video_announcements").update(payload).eq("id", editingAnnouncementId)
-      : await db.from("video_announcements").insert({ ...payload, is_visible: true });
+      : await db.from("video_announcements").insert({ ...payload, is_visible: true, sort_order: Math.max(0, ...announcementsCache.map(item => Number(item.sort_order) || 0)) + 1000 });
     if (result.error) throw result.error;
     announcementForm.reset(); editingAnnouncementId = null; currentAnnouncementCover = null;
     announcementCoverPreview.removeAttribute("src"); announcementCoverPreview.classList.add("admin-hidden");
