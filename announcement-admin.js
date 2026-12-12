@@ -45,6 +45,10 @@ const r2StatusElement = getManagerElement("r2-status");
 const saveButton = getManagerElement("save-button");
 
 let announcements = [];
+function getNewAnnouncementSortOrder(items) {
+  const orders = (items || []).map(item => Number(item.sort_order)).filter(Number.isFinite);
+  return orders.length ? Math.min(...orders) - 1000 : 0;
+}
 let editingId = null;
 let editingItem = null;
 let currentCover = null;
@@ -1137,7 +1141,7 @@ async function saveMuxAnnouncement({title,description,dateValue,coverUrl,coverUp
   const pendingToken="mux-pending:"+(crypto.randomUUID?crypto.randomUUID():Date.now());
   const {data:created,error:createError}=await db.from("video_announcements").insert({
     title,description,cover_url:coverUrl,scheduled_for:dateValue?new Date(dateValue).toISOString():null,
-    media_type:"video",video_provider:"mux",video_url:pendingToken,is_visible:false
+    media_type:"video",video_provider:"mux",video_url:pendingToken,is_visible:false,sort_order:getNewAnnouncementSortOrder(announcements)
   }).select("id").single();
   if(createError)throw new Error("Impossible de préparer l’annonce Mux : "+createError.message);
   let muxVideoId=null;
@@ -1248,7 +1252,7 @@ form.addEventListener("submit",async event=>{
     const payload={title,description,cover_url:coverUrl,scheduled_for:dateValue?new Date(dateValue).toISOString():null,
       media_type:type,video_provider:type==="video"?provider:null,video_url:type==="video"?videoUrl:null,
       video_download_url:type==="video"&&["bunny","r2"].includes(provider)?videoDownloadUrl:null,updated_at:new Date().toISOString()};
-    const result=editingId?await db.from("video_announcements").update(payload).eq("id",editingId):await db.from("video_announcements").insert({...payload,is_visible:true,sort_order:Math.max(0,...announcements.map(item=>Number(item.sort_order)||0))+1000});
+    const result=editingId?await db.from("video_announcements").update(payload).eq("id",editingId):await db.from("video_announcements").insert({...payload,is_visible:true,sort_order:getNewAnnouncementSortOrder(announcements)});
     if(result.error)throw new Error(result.error.message);
     show(message,"Annonce enregistrée avec succès.");resetForm();await loadAnnouncements();
   }catch(error){show(message,"Erreur : "+(error.message||String(error)));}
