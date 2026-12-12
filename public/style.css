@@ -831,3 +831,21 @@ body::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3
 .announcement-schedule { margin:16px 2px 0; color:#f4d98b; }
 .announcement-error { color:#ff9eae; }
 @media(max-width:560px) { .announcement-card { border-radius:18px; } .announcement-description { border-radius:11px; } }
+/* Flèches de classement manuel des annonces */
+.admin-actions .announcement-order-button {
+  flex: 0 0 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 7px;
+  border: 1px solid rgba(85,217,242,.48);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(55,42,86,.96), rgba(31,29,55,.96));
+  color: #f7d77a;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+}
+.admin-actions .announcement-order-button:disabled {
+  opacity: .28;
+  cursor: not-allowed;
+}
