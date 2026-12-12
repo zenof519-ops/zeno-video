@@ -1464,9 +1464,20 @@ async function loadAdminComments() {
 document.getElementById("refresh-admin-comments")?.addEventListener("click", loadAdminComments);
 adminCommentFilter?.addEventListener("change", loadAdminComments);
 
+function resetAdminNavigationToDashboard() {
+  window.dispatchEvent(new Event("zeno:admin-reset-home"));
+}
+
+function clearAdminNavigationState() {
+  const nextUrl = new URL(window.location.href);
+  nextUrl.hash = "";
+  window.history.replaceState(window.history.state, "", nextUrl);
+}
+
 async function openDashboard(user) {
   if (!user || user.id !== ADMIN_ID) {
     await db.auth.signOut();
+    clearAdminNavigationState();
     loginSection.classList.remove("admin-hidden");
     dashboard.classList.add("admin-hidden");
     showMessage(loginMessage, "Accès réservé à l'administrateur.");
@@ -1499,11 +1510,13 @@ loginForm.addEventListener("submit", async (event) => {
     return;
   }
 
+  resetAdminNavigationToDashboard();
   await openDashboard(data.user);
 });
 
 document.getElementById("logout-button").addEventListener("click", async () => {
   await db.auth.signOut();
+  clearAdminNavigationState();
   dashboard.classList.add("admin-hidden");
   loginSection.classList.remove("admin-hidden");
   loginForm.reset();
