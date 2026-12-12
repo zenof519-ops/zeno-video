@@ -753,6 +753,25 @@ function resetForm(){
 }
 getManagerElement("cancel-button").addEventListener("click",resetForm);
 
+async function moveAnnouncement(itemId,direction){
+  const index=announcements.findIndex(item=>item.id===itemId),targetIndex=index+direction;
+  if(index<0||targetIndex<0||targetIndex>=announcements.length)return;
+  const current=announcements[index],target=announcements[targetIndex];
+  const currentOrder=Number(current.sort_order),targetOrder=Number(target.sort_order);
+  show(message,"Mise à jour de l’ordre des annonces…");
+  const [currentResult,targetResult]=await Promise.all([
+    db.from("video_announcements").update({sort_order:targetOrder}).eq("id",current.id),
+    db.from("video_announcements").update({sort_order:currentOrder}).eq("id",target.id)
+  ]);
+  if(currentResult.error||targetResult.error){
+    await loadAnnouncements();
+    show(message,"Impossible de modifier l’ordre : "+(currentResult.error||targetResult.error).message);
+    return;
+  }
+  await loadAnnouncements();
+  show(message,"Ordre des annonces mis à jour.");
+}
+
 async function loadAnnouncements(){
   const {data,error}=await db.from("video_announcements").select("*").order("created_at",{ascending:false});
   if(error){show(message,"Chargement impossible : "+error.message);return;}
