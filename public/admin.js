@@ -39,6 +39,10 @@ const categoryMessage = document.getElementById("category-message");
 const categoryCoverFileInput = document.getElementById("category-cover-file");
 const categoryCoverProviderSelect = document.getElementById("category-cover-provider");
 let announcementsCache = [];
+function getNewAnnouncementSortOrder(items) {
+  const orders = (items || []).map(item => Number(item.sort_order)).filter(Number.isFinite);
+  return orders.length ? Math.min(...orders) - 1000 : 0;
+}
 let categoriesCache = [];
 let adminVideosCache = [];
 let activeAdminCategoryId = null;
@@ -1204,7 +1208,7 @@ announcementForm.addEventListener("submit", async event => {
     const payload = { title, description, cover_url: coverUrl, scheduled_for: dateValue ? new Date(dateValue).toISOString() : null, updated_at: new Date().toISOString() };
     const result = editingAnnouncementId
       ? await db.from("video_announcements").update(payload).eq("id", editingAnnouncementId)
-      : await db.from("video_announcements").insert({ ...payload, is_visible: true, sort_order: Math.max(0, ...announcementsCache.map(item => Number(item.sort_order) || 0)) + 1000 });
+      : await db.from("video_announcements").insert({ ...payload, is_visible: true, sort_order: getNewAnnouncementSortOrder(announcementsCache) });
     if (result.error) throw result.error;
     announcementForm.reset(); editingAnnouncementId = null; currentAnnouncementCover = null;
     announcementCoverPreview.removeAttribute("src"); announcementCoverPreview.classList.add("admin-hidden");
