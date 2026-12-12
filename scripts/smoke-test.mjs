@@ -227,9 +227,19 @@ checks.push(['Annonce publique : hashtags colorés et liens de source externes r
 checks.push(['Accueil : les annonces affichent leur titre sans exposer la description longue, tandis que les épisodes liés gardent leur description', read('library.js').includes('makeCard(announcement.title, isReplaced ? (linked.description || "") : ""')]);
 checks.push(['Annonce publique : fiche dédiée au titre et à la description avec palette dorée distincte', announcementViewer.includes('class="announcement-card"') && announcementViewer.includes('class="announcement-title"') && read('style.css').includes('.announcement-card') && read('style.css').includes('.announcement-description')]);
 checks.push(['Formulaires annonce : syntaxe des hashtags, sources et liens expliquée à la saisie', announcementAdmin.includes('Source : Nom | https://exemple.com') && admin.includes('Source : Nom | https://exemple.com')]);
-checks.push(['Annonces : les scripts YouTube utilisent leurs nouvelles versions de cache', announcementAdmin.includes('announcement-admin.js?v=11') && announcementViewer.includes('announcement-viewer.js?v=6')]);
+checks.push(['Annonces : les scripts YouTube utilisent leurs nouvelles versions de cache', announcementAdmin.includes('announcement-admin.js?v=12') && announcementViewer.includes('announcement-viewer.js?v=6')]);
 
-checks.push(['Bibliothèque publique : catégorie et sous-dossier conservés après actualisation, retour accueil réinitialisé', read('library.js').includes('function updateCategoryUrl(categoryId)') && read('library.js').includes('nextUrl.searchParams.set("category", categoryId)') && read('library.js').includes('nextUrl.searchParams.delete("category")') && read('library.js').includes('updateCategoryUrl(category.id);') && read('library.js').includes('function renderHome() {') && read('library.js').includes('updateCategoryUrl(null);') && home.includes('library.js?v=44') && rootHome.includes('library.js?v=44') && readFileSync('src/pages/index.astro', 'utf8').includes('library.js?v=44')]);
+checks.push(['Bibliothèque publique : catégorie et sous-dossier conservés après actualisation, retour accueil réinitialisé', read('library.js').includes('function updateCategoryUrl(categoryId)') && read('library.js').includes('nextUrl.searchParams.set("category", categoryId)') && read('library.js').includes('nextUrl.searchParams.delete("category")') && read('library.js').includes('updateCategoryUrl(category.id);') && read('library.js').includes('function renderHome() {') && read('library.js').includes('updateCategoryUrl(null);') && home.includes('library.js?v=45') && rootHome.includes('library.js?v=45') && readFileSync('src/pages/index.astro', 'utf8').includes('library.js?v=45')]);
+
+checks.push(['Annonces : flèches de classement manuel dans le tableau de bord, sauvegarde sort_order et ordre public identique',
+  read('admin.js').includes('async function moveAdminAnnouncement(itemId, direction)') &&
+  read('admin.js').includes('announcement-order-button') &&
+  read('admin.js').includes('.order("sort_order", { ascending: true })') &&
+  read('library.js').includes('video_url,sort_order&is_visible=eq.true&order=sort_order.asc,created_at.desc')]);
+checks.push(['Annonces : flèches de classement manuel également disponibles sur la page de gestion dédiée',
+  read('announcement-admin.js').includes('async function moveAnnouncement(itemId,direction)') &&
+  read('announcement-admin.js').includes('announcement-order-button') &&
+  read('announcement-admin.js').includes('.order("sort_order",{ascending:true})')]);
 
 // Le build Astro copie les fichiers JavaScript publics sans les compiler.
 // On les analyse donc explicitement pour détecter les erreurs de syntaxe avant déploiement.
