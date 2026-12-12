@@ -237,7 +237,7 @@ checks.push(['Annonces : flèches de classement manuel dans le tableau de bord, 
   read('admin.js').includes('.order("sort_order", { ascending: true })') &&
   read('library.js').includes('video_url,sort_order&is_visible=eq.true&order=sort_order.asc,created_at.desc')]);
 checks.push(['Annonces : flèches de classement manuel également disponibles sur la page de gestion dédiée',
-  read('announcement-admin.js').includes('async function moveAnnouncement(itemId,direction)') &&
+  read('announcement-admin.js').includes('async function moveAnnouncement(itemId, direction)') &&
   read('announcement-admin.js').includes('announcement-order-button') &&
   read('announcement-admin.js').includes('.order("sort_order",{ascending:true})')]);
 
