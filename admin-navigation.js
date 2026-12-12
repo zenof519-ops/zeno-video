@@ -85,6 +85,7 @@
     search?.addEventListener("input",render);
     search?.addEventListener("keydown",event=>{if(event.key==="Escape"){results.hidden=true;search.blur();}if(event.key==="Enter"&&!results.hidden)results.querySelector("button")?.click();});
     document.addEventListener("click",event=>{if(!event.target.closest(".admin-search-wrap"))results.hidden=true;});
+    window.addEventListener("zeno:admin-reset-home",()=>go("overview"));
     const requestedPage=new URLSearchParams(window.location.hash.replace(/^#/, "")).get("admin");
     const initialPage=views.some(view=>view.dataset.adminView===requestedPage)?requestedPage:"overview";
     go(initialPage,null,false);
