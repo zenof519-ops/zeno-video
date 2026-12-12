@@ -753,7 +753,7 @@ function resetForm(){
 }
 getManagerElement("cancel-button").addEventListener("click",resetForm);
 
-async function moveAnnouncement(itemId,direction){
+async function moveAnnouncement(itemId, direction){
   const index=announcements.findIndex(item=>item.id===itemId),targetIndex=index+direction;
   if(index<0||targetIndex<0||targetIndex>=announcements.length)return;
   const current=announcements[index],target=announcements[targetIndex];
@@ -773,14 +773,14 @@ async function moveAnnouncement(itemId,direction){
 }
 
 async function loadAnnouncements(){
-  const {data,error}=await db.from("video_announcements").select("*").order("created_at",{ascending:false});
+  const {data,error}=await db.from("video_announcements").select("*").order("sort_order",{ascending:true}).order("created_at",{ascending:false});
   if(error){show(message,"Chargement impossible : "+error.message);return;}
   announcements=data||[];getManagerElement("count").textContent=announcements.length+" annonce(s)";list.replaceChildren();
   if(!announcements.length){list.textContent="Aucune annonce pour le moment.";return;}
   const {data:linked,error:linkedError}=await db.from("videos").select("announcement_id,mux_status").not("announcement_id","is",null);
   if(linkedError){show(message,"Vérification des vidéos associées impossible : "+linkedError.message);return;}
   const linkedRows=linked||[],linkedIds=new Set(linkedRows.map(row=>row.announcement_id));
-  for(const item of announcements){
+  for(const [index,item] of announcements.entries()){
     const card=document.createElement("article");card.className="admin-video";
     const title=document.createElement("h3");title.textContent=item.title;
     const detail=document.createElement("p"),kind=item.media_type==="video"?"Vidéo · "+(item.video_provider||"Hébergeur inconnu"):"Photo";
@@ -789,6 +789,8 @@ async function loadAnnouncements(){
     detail.textContent=kind+muxState+(item.is_visible?" · Visible":" · Masquée");
     const date=document.createElement("p");date.textContent=item.scheduled_for?"Date prévue : "+new Date(item.scheduled_for).toLocaleString("fr-FR"):"Date non définie";
     const actions=document.createElement("div");actions.className="admin-actions";
+    const moveUp=document.createElement("button");moveUp.className="alt announcement-order-button";moveUp.textContent="↑";moveUp.title="Monter l’annonce";moveUp.setAttribute("aria-label","Monter l’annonce "+item.title);moveUp.disabled=index===0;moveUp.addEventListener("click",()=>moveAnnouncement(item.id,-1));
+    const moveDown=document.createElement("button");moveDown.className="alt announcement-order-button";moveDown.textContent="↓";moveDown.title="Descendre l’annonce";moveDown.setAttribute("aria-label","Descendre l’annonce "+item.title);moveDown.disabled=index===announcements.length-1;moveDown.addEventListener("click",()=>moveAnnouncement(item.id,1));
     const edit=document.createElement("button");edit.textContent="Modifier";
     edit.addEventListener("click",()=>{
       editingId=item.id;editingItem=item;currentCover=item.cover_url||null;
@@ -834,7 +836,7 @@ async function loadAnnouncements(){
         await loadAnnouncements();
       }catch(error){show(message,"Erreur : "+(error.message||String(error)));remove.disabled=false;}
     });
-    actions.append(edit,visibility,remove);card.append(title,detail,date,actions);list.append(card);
+    actions.append(moveUp,moveDown,edit,visibility,remove);card.append(title,detail,date,actions);list.append(card);
   }
 }
 
@@ -1246,7 +1248,7 @@ form.addEventListener("submit",async event=>{
     const payload={title,description,cover_url:coverUrl,scheduled_for:dateValue?new Date(dateValue).toISOString():null,
       media_type:type,video_provider:type==="video"?provider:null,video_url:type==="video"?videoUrl:null,
       video_download_url:type==="video"&&["bunny","r2"].includes(provider)?videoDownloadUrl:null,updated_at:new Date().toISOString()};
-    const result=editingId?await db.from("video_announcements").update(payload).eq("id",editingId):await db.from("video_announcements").insert({...payload,is_visible:true});
+    const result=editingId?await db.from("video_announcements").update(payload).eq("id",editingId):await db.from("video_announcements").insert({...payload,is_visible:true,sort_order:Math.max(0,...announcements.map(item=>Number(item.sort_order)||0))+1000});
     if(result.error)throw new Error(result.error.message);
     show(message,"Annonce enregistrée avec succès.");resetForm();await loadAnnouncements();
   }catch(error){show(message,"Erreur : "+(error.message||String(error)));}
