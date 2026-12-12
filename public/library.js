@@ -23,7 +23,7 @@ async function loadVideos() {
     const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
     const [videoResponse, announcementResponse, categoryResponse] = await Promise.all([
       fetch(`${SUPABASE_URL}/rest/v1/videos?select=id,title,description,playback_url,download_url,thumbnail_url,cloudinary_public_id,provider,announcement_id,category_id&is_published=eq.true&order=sort_order.asc,created_at.desc`, { headers }),
-      fetch(`${SUPABASE_URL}/rest/v1/video_announcements?select=id,title,description,cover_url,scheduled_for,media_type,video_url&is_visible=eq.true&order=created_at.desc`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/video_announcements?select=id,title,description,cover_url,scheduled_for,media_type,video_url,sort_order&is_visible=eq.true&order=sort_order.asc,created_at.desc`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/rpc/get_public_video_categories`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: "{}" })
     ]);
     if (!videoResponse.ok) throw new Error("Supabase (" + videoResponse.status + ") : " + await videoResponse.text());
