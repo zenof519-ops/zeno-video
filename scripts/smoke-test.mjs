@@ -279,7 +279,7 @@ checks.push(['Administration : dossiers compacts avec paramètres repliés, fil 
 checks.push(['Administration : commandes Monter/Descendre des dossiers visibles hors des paramètres repliés', read('admin.js').includes('categoryOrderControls.append(orderUp, orderDown)') && read('admin.js').includes('cardHeader.append(cardTitle, categoryOrderControls, openFolder)')]);
 checks.push(['Administration : vidéos compactes avec paramètres repliés, filtres et tri', read('admin.js').includes('admin-item-details video-admin-details') && read('admin.js').includes('buildAdminFolderBreadcrumbs') && read('admin.js').includes('adminVideoSort') && read('admin.js').includes('adminVideoFilter') && read('style.css').includes('.admin-list-toolbar')]);
 checks.push(['Administration : commandes Monter/Descendre des vidéos visibles hors des paramètres repliés', read('admin.js').includes('if (orderControls) quickHeader.append(orderControls)') && read('admin.js').includes('await saveVideoOrder(reordered)')]);
-checks.push(['Administration : cache actualisé pour la bibliothèque compacte', read('admin.html').includes('admin.js?v=92') && read('admin.html').includes('style.css?v=31')]);
+checks.push(['Administration : cache actualisé pour la bibliothèque compacte', read('admin.html').includes('admin.js?v=92') && read('admin.html').includes('style.css?v=32')]);
 
 let failed = false;
 for (const [label, passed] of checks) {
