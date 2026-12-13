@@ -91,4 +91,106 @@
     items.unshift({id:Date.now()+"-"+Math.random().toString(36).slice(2,8),title,url,startedAt:new Date().toISOString(),status:"requested"});
     saveHistory(items);
   }, true);
+
+  // Carrousel éditorial des annonces, au-dessus de la recherche globale.
+  (() => {
+    const searchSection = document.querySelector(".global-search");
+    if (!searchSection || document.getElementById("zeno-announcement-carousel")) return;
+    const section = document.createElement("section");
+    section.id = "zeno-announcement-carousel";
+    section.className = "zeno-announcement-carousel";
+    section.setAttribute("aria-label", "Annonces à la une");
+    section.innerHTML = [
+      '<div class="zeno-carousel-heading"><div><span class="zeno-carousel-kicker"><i></i> LE ZENO FLASH</span><h2>À la une</h2><p>Les dernières actualités à découvrir</p></div><span class="zeno-carousel-live"><b></b> ACTUALITÉS</span></div>',
+      '<div class="zeno-carousel-shell"><div class="zeno-carousel-stage" aria-live="off"></div>',
+      '<div class="zeno-carousel-bottom"><div class="zeno-carousel-pagination" aria-label="Choisir une annonce"></div>',
+      '<div class="zeno-carousel-controls"><span class="zeno-carousel-counter" aria-live="polite">0 / 0</span><button type="button" class="zeno-carousel-prev" aria-label="Annonce précédente">‹</button><button type="button" class="zeno-carousel-next" aria-label="Annonce suivante">›</button><button type="button" class="zeno-carousel-pause" aria-label="Mettre le diaporama en pause" title="Pause">Ⅱ</button></div></div>',
+      '<div class="zeno-carousel-progress" aria-hidden="true"><span></span></div></div>'
+    ].join("");
+    searchSection.parentNode.insertBefore(section, searchSection);
+    const libraryTitle = document.querySelector("#videos .section-title h2");
+    if (libraryTitle) libraryTitle.textContent = "Mes vidéos";
+    const stage = section.querySelector(".zeno-carousel-stage");
+    const pagination = section.querySelector(".zeno-carousel-pagination");
+    const counter = section.querySelector(".zeno-carousel-counter");
+    const progress = section.querySelector(".zeno-carousel-progress span");
+    const pauseButton = section.querySelector(".zeno-carousel-pause");
+    const delay = 9000;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let items = [], active = 0, timer = null, paused = false, hoverPaused = false, focusPaused = false, touchStartX = null;
+    const stop = () => { if (timer) clearInterval(timer); timer = null; };
+    const restart = () => {
+      stop(); progress.style.animation = "none"; void progress.offsetWidth;
+      if (!paused && !hoverPaused && !focusPaused && !document.hidden && !reducedMotion && items.length > 1) {
+        progress.style.animation = "zeno-carousel-progress 9s linear forwards";
+        timer = setInterval(() => show(active + 1), delay);
+      }
+    };
+    const updatePause = () => {
+      pauseButton.textContent = paused ? "▶" : "Ⅱ";
+      pauseButton.setAttribute("aria-label", paused ? "Reprendre le diaporama" : "Mettre le diaporama en pause");
+      pauseButton.title = paused ? "Lecture" : "Pause";
+    };
+    function show(next) {
+      if (!items.length) return;
+      active = (next + items.length) % items.length;
+      const item = items[active], slide = document.createElement("article");
+      slide.className = "zeno-carousel-slide";
+      const backdrop = document.createElement("div"); backdrop.className = "zeno-carousel-backdrop";
+      if (item.cover_url) {
+        const image = document.createElement("img");
+        image.src = item.cover_url; image.alt = ""; image.loading = "eager"; image.decoding = "async";
+        backdrop.append(image);
+      }
+      const shade = document.createElement("div"); shade.className = "zeno-carousel-shade";
+      const copy = document.createElement("div"); copy.className = "zeno-carousel-copy";
+      const tag = document.createElement("span"); tag.className = "zeno-carousel-tag"; tag.textContent = "✦ À LA UNE";
+      const heading = document.createElement("h3"); heading.textContent = item.title || "Nouvelle annonce Zeno Video";
+      const description = document.createElement("p"); description.textContent = String(item.description || "").replace(/\s+/g, " ").trim();
+      const link = document.createElement("a"); link.className = "zeno-carousel-cta";
+      link.href = "announcement.html?id=" + encodeURIComponent(item.id);
+      link.innerHTML = '<span>Découvrir l’annonce</span><b aria-hidden="true">↗</b>';
+      copy.append(tag, heading);
+      if (description.textContent) copy.append(description);
+      copy.append(link); slide.append(backdrop, shade, copy); stage.replaceChildren(slide);
+      counter.textContent = (active + 1) + " / " + items.length;
+      pagination.querySelectorAll("button").forEach((dot, i) => {
+        dot.classList.toggle("is-active", i === active);
+        dot.setAttribute("aria-current", i === active ? "true" : "false");
+      });
+      restart();
+    }
+    function render(announcements) {
+      items = (Array.isArray(announcements) ? announcements : []).filter(item => item && item.id && item.is_visible !== false);
+      section.hidden = !items.length;
+      if (!items.length) { stop(); return; }
+      pagination.replaceChildren();
+      items.forEach((item, i) => {
+        const dot = document.createElement("button"); dot.type = "button"; dot.className = "zeno-carousel-dot";
+        dot.setAttribute("aria-label", "Afficher l’annonce " + (i + 1));
+        dot.addEventListener("click", () => show(i)); pagination.append(dot);
+      });
+      section.querySelector(".zeno-carousel-controls").classList.toggle("is-single", items.length < 2);
+      show(0);
+    }
+    section.querySelector(".zeno-carousel-prev").addEventListener("click", () => show(active - 1));
+    section.querySelector(".zeno-carousel-next").addEventListener("click", () => show(active + 1));
+    pauseButton.addEventListener("click", () => { paused = !paused; updatePause(); restart(); });
+    section.addEventListener("mouseenter", () => { hoverPaused = true; stop(); progress.style.animationPlayState = "paused"; });
+    section.addEventListener("mouseleave", () => { hoverPaused = false; restart(); });
+    section.addEventListener("focusin", () => { focusPaused = true; stop(); progress.style.animationPlayState = "paused"; });
+    section.addEventListener("focusout", event => { if (!section.contains(event.relatedTarget)) { focusPaused = false; restart(); } });
+    section.addEventListener("touchstart", event => { touchStartX = event.changedTouches[0]?.clientX ?? null; }, {passive:true});
+    section.addEventListener("touchend", event => {
+      if (touchStartX === null) return;
+      const delta = event.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(delta) > 45) show(active + (delta < 0 ? 1 : -1));
+      touchStartX = null;
+    }, {passive:true});
+    document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); else restart(); });
+    window.addEventListener("zeno:search-index-ready", event => render(event.detail?.announcements));
+    if (window.ZenoSearchData?.announcements) render(window.ZenoSearchData.announcements);
+    updatePause();
+  })();
+
 })();
