@@ -76,7 +76,13 @@ async function loadVideos() {
       if (categoryId) nextUrl.searchParams.set("category", categoryId);
       else nextUrl.searchParams.delete("category");
       if (nextUrl.href !== window.location.href) {
-        window.history.replaceState(window.history.state, "", nextUrl);
+        // Chaque ouverture de dossier devient une étape de navigation.
+        // Le bouton Retour du navigateur peut ainsi revenir au dossier précédent.
+        window.history.pushState(
+          { ...(window.history.state || {}), zenoCategoryId: categoryId || null },
+          "",
+          nextUrl
+        );
       }
     }
     window.ZenoLibraryMenu?.setCategories(publicCategories);
@@ -461,6 +467,20 @@ async function loadVideos() {
         makeCard(video.title, video.description, video.thumbnail_url, url, "DISPONIBLE", video);
       }
     }
+
+    // Le bouton Retour Android déclenche popstate : on restaure alors
+    // l'écran correspondant à l'URL sans ajouter une nouvelle entrée d'historique.
+    window.addEventListener("popstate", () => {
+      const categoryId = new URLSearchParams(window.location.search).get("category");
+      const category = publicCategories.find(item => item.id === categoryId);
+      if (!category) {
+        renderHome();
+        return;
+      }
+      const protectedRoot = getProtectedAncestor(category);
+      if (protectedRoot) openProtectedCategory(protectedRoot, category);
+      else renderCategory(category);
+    });
 
     const requestedCategoryId = new URLSearchParams(location.search).get("category");
     const requestedCategory = publicCategories.find(category => category.id === requestedCategoryId);
