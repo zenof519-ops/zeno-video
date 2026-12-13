@@ -2256,7 +2256,6 @@ function renderCategoryManager() {
     categoryPositionInput.addEventListener("keydown", event => {
       if (event.key === "Enter") { event.preventDefault(); categoryPositionButton.click(); }
     });
-    categoryOrderControls.append(categoryPositionInput, categoryPositionButton);
     moveControls.append(parentSelect, moveCategoryButton);
 
     const actions = document.createElement("div");
@@ -2381,7 +2380,9 @@ function renderCategoryManager() {
     openFolder.classList.add("category-admin-open-quick");
     const categoryOrderControls = document.createElement("div");
     categoryOrderControls.className = "admin-quick-order-controls";
-    categoryOrderControls.append(orderUp, orderDown);
+    categoryPositionInput.hidden = adminCategorySort !== "manual" || adminCategoryFilter !== "all";
+    categoryPositionButton.hidden = adminCategorySort !== "manual" || adminCategoryFilter !== "all";
+    categoryOrderControls.append(orderUp, orderDown, categoryPositionInput, categoryPositionButton);
     cardHeader.append(cardTitle, categoryOrderControls, openFolder);
 
     const settings = document.createElement("details");
