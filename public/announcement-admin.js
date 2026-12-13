@@ -776,6 +776,24 @@ async function moveAnnouncement(itemId, direction){
   show(message,"Ordre des annonces mis à jour.");
 }
 
+async function moveAnnouncementToPosition(itemId,requestedPosition){
+  const position=Number(requestedPosition),currentIndex=announcements.findIndex(item=>item.id===itemId);
+  if(currentIndex<0)return;
+  if(!Number.isInteger(position)||position<1||position>announcements.length){
+    show(message,"Indique une position comprise entre 1 et "+announcements.length+".");return;
+  }
+  if(position===currentIndex+1){show(message,"Cette annonce est déjà à la position "+position+".");return;}
+  const reordered=[...announcements], [selected]=reordered.splice(currentIndex,1);
+  reordered.splice(position-1,0,selected);
+  show(message,"Déplacement de l’annonce vers la position "+position+"…");
+  const results=await Promise.all(reordered.map((item,index)=>
+    db.from("video_announcements").update({sort_order:(index+1)*1000}).eq("id",item.id)
+  ));
+  const failure=results.find(result=>result.error);
+  if(failure){await loadAnnouncements();show(message,"Le classement n’a pas pu être entièrement enregistré : "+failure.error.message);return;}
+  await loadAnnouncements();show(message,"Annonce déplacée directement à la position "+position+".");
+}
+
 async function loadAnnouncements(){
   const {data,error}=await db.from("video_announcements").select("*").order("sort_order",{ascending:true}).order("created_at",{ascending:false});
   if(error){show(message,"Chargement impossible : "+error.message);return;}
@@ -795,6 +813,13 @@ async function loadAnnouncements(){
     const actions=document.createElement("div");actions.className="admin-actions";
     const moveUp=document.createElement("button");moveUp.className="alt announcement-order-button";moveUp.textContent="↑";moveUp.title="Monter l’annonce";moveUp.setAttribute("aria-label","Monter l’annonce "+item.title);moveUp.disabled=index===0;moveUp.addEventListener("click",()=>moveAnnouncement(item.id,-1));
     const moveDown=document.createElement("button");moveDown.className="alt announcement-order-button";moveDown.textContent="↓";moveDown.title="Descendre l’annonce";moveDown.setAttribute("aria-label","Descendre l’annonce "+item.title);moveDown.disabled=index===announcements.length-1;moveDown.addEventListener("click",()=>moveAnnouncement(item.id,1));
+    const positionControl=document.createElement("div");positionControl.className="announcement-position-control";positionControl.style.cssText="display:inline-flex;align-items:center;gap:5px;flex-wrap:nowrap";
+    const positionLabel=document.createElement("span");positionLabel.textContent="Position";
+    const positionInput=document.createElement("input");positionInput.type="number";positionInput.min="1";positionInput.max=String(announcements.length);positionInput.step="1";positionInput.value=String(index+1);positionInput.inputMode="numeric";positionInput.setAttribute("aria-label","Position souhaitée pour "+item.title);positionInput.style.cssText="width:68px;min-width:58px;padding:8px 5px";
+    const positionButton=document.createElement("button");positionButton.type="button";positionButton.className="alt";positionButton.textContent="Déplacer";positionButton.title="Placer directement cette annonce à la position saisie";
+    positionButton.addEventListener("click",async()=>{positionButton.disabled=true;try{await moveAnnouncementToPosition(item.id,positionInput.value);}finally{positionButton.disabled=false;}});
+    positionInput.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();positionButton.click();}});
+    positionControl.append(positionLabel,positionInput,positionButton);
     const edit=document.createElement("button");edit.textContent="Modifier";
     edit.addEventListener("click",()=>{
       editingId=item.id;editingItem=item;currentCover=item.cover_url||null;
@@ -840,7 +865,7 @@ async function loadAnnouncements(){
         await loadAnnouncements();
       }catch(error){show(message,"Erreur : "+(error.message||String(error)));remove.disabled=false;}
     });
-    actions.append(moveUp,moveDown,edit,visibility,remove);card.append(title,detail,date,actions);list.append(card);
+    actions.append(moveUp,moveDown,positionControl,edit,visibility,remove);card.append(title,detail,date,actions);list.append(card);
   }
 }
 
