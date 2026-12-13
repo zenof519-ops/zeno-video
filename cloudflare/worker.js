@@ -1,6 +1,6 @@
 const ALLOWED_ORIGIN = "https://zenof519-ops.github.io";
 const MAX_UPLOAD_BYTES = 95 * 1024 * 1024;
-const MAX_MULTIPART_UPLOAD_BYTES = 500 * 1024 * 1024;
+const MAX_MULTIPART_UPLOAD_BYTES = 600 * 1024 * 1024;
 const MULTIPART_PART_SIZE = 8 * 1024 * 1024;
 const ALLOWED_VIDEO_TYPES = new Set(["video/mp4", "video/quicktime", "video/webm", "video/x-matroska"]);
 
@@ -113,7 +113,7 @@ export default {
         return json({ error: "Taille du fichier absente ou invalide.", code: "invalid_content_length" }, 400);
       }
       if (size > MAX_MULTIPART_UPLOAD_BYTES) {
-        return json({ error: "La limite actuelle d’envoi R2 est de 500 Mio par vidéo.", code: "file_too_large", maxBytes: MAX_MULTIPART_UPLOAD_BYTES }, 413);
+        return json({ error: "La limite actuelle d’envoi R2 est de 600 Mio par vidéo.", code: "file_too_large", maxBytes: MAX_MULTIPART_UPLOAD_BYTES }, 413);
       }
       const key = "videos/" + crypto.randomUUID() + "-" + filename;
       try {

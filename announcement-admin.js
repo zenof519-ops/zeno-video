@@ -2,7 +2,7 @@
 const SUPABASE_URL = "https://pvzucwayxudnnmskkodk.supabase.co";
 const SUPABASE_KEY = "sb_publishable_v8D1gyzp2peCtsYj7Zxh8w_PdSAiajV";
 const R2_WORKER_URL = "https://zeno-video-media.zenof519.workers.dev";
-const R2_MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
+const R2_MAX_UPLOAD_BYTES = 600 * 1024 * 1024;
 const ADMIN_ID = "6683090f-57d1-4d9b-b358-6107e909c40f";
 const CLOUD_NAME = "wnonuvx4";
 const BUNNY_LIBRARY_ID = "811150";
@@ -1211,7 +1211,7 @@ form.addEventListener("submit",async event=>{
   if(type==="video"&&selectedVideoFile){const isR2Mkv=provider==="r2"&&/\.mkv$/i.test(selectedVideoFile.name);if(!isR2Mkv&&!["video/mp4","video/quicktime","video/webm"].includes(selectedVideoFile.type)){show(message,provider==="r2"?"Format R2 non accepté. Choisis un fichier MP4, MOV, WebM ou MKV.":"Format vidéo non accepté. Choisis un fichier MP4, MOV ou WebM.");return;}}
   if(type==="video"&&provider==="r2"&&!editingId&&!r2SelectedFile){show(message,"Choisis le fichier vidéo à envoyer sur Cloudflare R2.");return;}
   if(type==="video"&&provider==="r2"&&editingId&&editingItem?.video_provider!=="r2"&&!r2SelectedFile){show(message,"Pour changer l’hébergement d’une annonce existante vers R2, sélectionne son nouveau fichier.");return;}
-  if(type==="video"&&provider==="r2"&&r2SelectedFile&&r2SelectedFile.size>R2_MAX_UPLOAD_BYTES){show(message,"La limite actuelle de Cloudflare R2 est de 500 Mio par fichier.");return;}
+  if(type==="video"&&provider==="r2"&&r2SelectedFile&&r2SelectedFile.size>R2_MAX_UPLOAD_BYTES){show(message,"La limite actuelle de Cloudflare R2 est de 600 Mio par fichier.");return;}
   if(type==="video"&&provider==="mux"&&!editingId&&!muxSelectedFile){show(message,"Choisis le fichier vidéo à envoyer sur Mux.");return;}
   if(type==="video"&&provider==="deepstorage"&&!deepStorageStatus.available&&deepFile){show(message,deepStorageStatus.message||"L’API DeepStorage n’est pas disponible.");await checkDeepStorageAvailability(true);return;}
   if(type==="video"&&provider==="onedrive"&&!isOneDriveEmbedUrl(oneDriveSource.value)){show(message,"Ce lien n’est pas un véritable lien Embed OneDrive. Utilise le bouton pour le convertir.");refreshOneDriveHelper();return;}
