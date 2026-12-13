@@ -922,3 +922,19 @@ body::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3
 
 /* Lisibilité renforcée des titres : contraste net sans bandeau supplémentaire */
 .zeno-carousel-copy h3{color:#fff;background:none;background-clip:border-box;-webkit-background-clip:border-box;-webkit-text-fill-color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.98),0 0 9px rgba(0,0,0,.82),0 4px 18px rgba(0,0,0,.72);filter:none;-webkit-text-stroke:.25px rgba(0,0,0,.45)}
+
+
+/* Section des annonces distincte de la bibliothèque vidéo */
+.announcements-section{position:relative;margin:clamp(30px,5vw,54px) 0 48px;padding:clamp(22px,4vw,34px) 0 0;border-top:1px solid rgba(255,216,77,.28)}
+.announcements-section[hidden]{display:none!important}
+.announcements-section::before{content:"";position:absolute;top:-1px;left:0;width:min(150px,38%);height:2px;background:linear-gradient(90deg,var(--zeno-gold),var(--zeno-magenta),transparent)}
+.announcements-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:0 2px 18px}
+.announcements-section-heading .eyebrow{margin:0 0 6px;color:var(--zeno-gold);letter-spacing:1.6px}
+.announcements-section-heading h2{margin:0 0 6px;font-size:clamp(1.35rem,3vw,1.8rem)}
+.announcements-section-heading p:not(.eyebrow){margin:0;color:var(--zeno-muted);font-size:.88rem}
+#announcement-count{flex:0 0 auto;padding:6px 10px;border:1px solid rgba(255,216,77,.28);border-radius:999px;color:#ffe58a;background:rgba(255,216,77,.07);font-size:.75rem;font-weight:800}
+.site-menu-scroll-toggle{width:100%;margin:0;padding:11px 13px;background:transparent;font:inherit;text-align:left;cursor:pointer}
+.site-menu-scroll-toggle::after{content:none}
+.site-menu-scroll-toggle:hover .site-menu-scroll-icon,.site-menu-scroll-toggle:focus-visible .site-menu-scroll-icon{color:var(--zeno-cyan)}
+.site-menu-scroll-icon{color:var(--zeno-gold);font-size:18px;line-height:1}
+@media(max-width:600px){.announcements-section{margin-top:28px;padding-top:22px}.announcements-section-heading{align-items:center}}
