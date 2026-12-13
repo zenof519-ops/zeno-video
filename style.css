@@ -638,7 +638,7 @@ footer { padding: 24px 18px; border-top: 1px solid rgba(237,75,183,.25); color: 
 @keyframes zeno-christmas-corner-glow { from { opacity: .2; } to { opacity: .38; } }
 
 .christmas-greeting { display: none; width: min(100%, 440px); margin: 0 auto 20px; padding: 0; line-height: 0; }
-.zeno-christmas .christmas-greeting { display: block; }
+.zeno-christmas-special .christmas-greeting { display: block; }
 .christmas-greeting-art { display: block; width: 100%; height: auto; overflow: visible; }
 .christmas-greeting-arc-text {
   fill: #ffe5a3; font-family: Georgia, "Times New Roman", serif; font-size: 29px;
