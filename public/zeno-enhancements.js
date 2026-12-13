@@ -102,6 +102,7 @@
     section.id = "zeno-announcement-carousel";
     section.className = "zeno-announcement-carousel";
     section.setAttribute("aria-label", "Annonces à la une");
+    section.hidden = new URLSearchParams(window.location.search).has("category");
     section.innerHTML = [
       '<div class="zeno-carousel-heading"><div><span class="zeno-carousel-kicker"><i></i> ✦ À LA UNE</span><p>Les dernières actualités à découvrir</p></div><span class="zeno-carousel-live"><b></b> ACTUALITÉS</span></div>',
       '<div class="zeno-carousel-shell"><div class="zeno-carousel-stage" aria-live="off"></div>',
