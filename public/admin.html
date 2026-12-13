@@ -304,7 +304,7 @@
                       <h3>Cloudflare R2</h3>
                       <label>Fichier vidéo à envoyer sur R2 (MP4, MOV, WebM ou MKV)<input id="announcement-manager-r2-file" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mkv"></label>
                       <p id="announcement-manager-r2-status" class="admin-message status-pending" aria-live="polite">Envoi sécurisé disponible après activation du Worker R2.</p>
-                      <p class="cover-help">Envoi multipart authentifié par morceaux de 8 Mio, avec sauvegarde de reprise sur cet appareil. Limite actuelle : 500 Mio par fichier. Après interruption, sélectionne le même fichier pour reprendre. La lecture et le téléchargement seront assurés par le Worker Zeno.</p>
+                      <p class="cover-help">Envoi multipart authentifié par morceaux de 8 Mio, avec sauvegarde de reprise sur cet appareil. Limite actuelle : 600 Mio par fichier. Après interruption, sélectionne le même fichier pour reprendre. La lecture et le téléchargement seront assurés par le Worker Zeno.</p>
                     </div>
                   </div>
                   <button id="announcement-manager-save-button" type="submit">Publier l’annonce</button>
@@ -487,7 +487,7 @@
               <input type="file" id="r2-file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mkv">
             </label>
             <p id="r2-status" class="admin-message status-pending" aria-live="polite">Envoi sécurisé disponible après activation du Worker R2.</p>
-            <p class="cover-help">Envoi authentifié jusqu’à 500 Mio par fichier, découpé en parties de 8 Mio envoyées une par une, avec sauvegarde locale de la progression, reprise après interruption et jusqu’à 5 tentatives automatiques par partie. Après une coupure, sélectionne à nouveau exactement le même fichier pour continuer. La lecture prend en charge les requêtes par plages d’octets pour permettre l’avance et le retour dans la vidéo. Les fichiers MKV sont acceptés. Leur lecture directe dépend du navigateur et des codecs ; si elle ne démarre pas, le bouton Télécharger reste disponible. Les miniatures continuent d’utiliser Cloudinary ou ImageKit.</p>
+            <p class="cover-help">Envoi authentifié jusqu’à 600 Mio par fichier, découpé en parties de 8 Mio envoyées une par une, avec sauvegarde locale de la progression, reprise après interruption et jusqu’à 5 tentatives automatiques par partie. Après une coupure, sélectionne à nouveau exactement le même fichier pour continuer. La lecture prend en charge les requêtes par plages d’octets pour permettre l’avance et le retour dans la vidéo. Les fichiers MKV sont acceptés. Leur lecture directe dépend du navigateur et des codecs ; si elle ne démarre pas, le bouton Télécharger reste disponible. Les miniatures continuent d’utiliser Cloudinary ou ImageKit.</p>
           </div>
           <button type="submit" id="save-button">Envoyer et ajouter la vidéo</button>
           <button type="button" id="cancel-edit" class="alt admin-hidden">Annuler la modification</button>
