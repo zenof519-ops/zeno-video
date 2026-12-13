@@ -247,11 +247,20 @@ async function loadVideos() {
 
       grid.replaceChildren();
       const uncategorizedVideos = categoryVideos.filter(video => !video.category_id);
-      const total = rootCategories.length + uncategorizedVideos.length;
+      const total = rootCategories.length + announcements.length + uncategorizedVideos.length;
       count.textContent = total + (total > 1 ? " éléments" : " élément");
       empty.hidden = total !== 0;
       empty.textContent = "Aucun dossier, aucune annonce ni vidéo disponible pour le moment.";
-      // Les annonces sont présentées exclusivement dans le carrousel À la une.
+      const byAnnouncement = new Map(linkedVideos.map(video => [video.announcement_id, video]));
+      for (const announcement of announcements) {
+        const linked = byAnnouncement.get(announcement.id);
+        const isReplaced = Boolean(linked);
+        const url = isReplaced
+          ? getVideoPageUrl(linked)
+          : "announcement.html?id=" + encodeURIComponent(announcement.id);
+        const label = isReplaced ? "DISPONIBLE" : "À VENIR";
+        makeCard(announcement.title, isReplaced ? (linked.description || "") : "", isReplaced ? (linked.thumbnail_url || announcement.cover_url) : announcement.cover_url, url, label, isReplaced ? linked : null, "normal");
+      }
       for (const video of uncategorizedVideos) {
         const url = getVideoPageUrl(video);
         makeCard(video.title, video.description, video.thumbnail_url, url, "DISPONIBLE", video);
