@@ -938,3 +938,10 @@ body::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3
 .site-menu-scroll-toggle:hover .site-menu-scroll-icon,.site-menu-scroll-toggle:focus-visible .site-menu-scroll-icon{color:var(--zeno-cyan)}
 .site-menu-scroll-icon{color:var(--zeno-gold);font-size:18px;line-height:1}
 @media(max-width:600px){.announcements-section{margin-top:28px;padding-top:22px}.announcements-section-heading{align-items:center}}
+
+
+/* Flèche de retour en haut, directement accessible depuis le pied de page */
+.footer-scroll-top{display:inline-grid;place-items:center;width:30px;height:30px;min-width:30px;margin-left:2px;padding:0;border:1px solid rgba(255,216,77,.42);border-radius:50%;background:rgba(255,216,77,.09);color:var(--zeno-gold);font:800 19px/1 system-ui,sans-serif;cursor:pointer;transition:background .2s ease,border-color .2s ease,transform .2s ease}
+.footer-scroll-top:hover,.footer-scroll-top:focus-visible{border-color:var(--zeno-gold);background:rgba(255,216,77,.18);transform:translateY(-2px);outline:none}
+.footer-scroll-top:focus-visible{box-shadow:0 0 0 3px rgba(255,216,77,.2)}
+@media(prefers-reduced-motion:reduce){.footer-scroll-top{transition:none}}
