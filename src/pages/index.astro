@@ -22,7 +22,7 @@ const pageDescription = 'Regarde gratuitement des vidéos d’anime sur Zeno Vid
     <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={pageDescription} />
     <title>{pageTitle}</title>
-    <link rel="stylesheet" href={`${base}style.css?v=38`} />
+    <link rel="stylesheet" href={`${base}style.css?v=39`} />
 <script is:inline>
       (() => {
         const isHome = !new URLSearchParams(window.location.search).has('category')
@@ -40,6 +40,7 @@ const pageDescription = 'Regarde gratuitement des vidéos d’anime sur Zeno Vid
     <script is:inline src={`${base}posthog.js?v=4`} defer></script>
   </head>
   <body>
+  <div class="zeno-christmas-lights" aria-hidden="true"></div>
     <header class="site-header">
       <a class="brand" href={base}><b>Z</b><span class="zeno-santa-peek" aria-hidden="true">
             <svg viewBox="0 0 100 116" focusable="false">
@@ -94,6 +95,11 @@ const pageDescription = 'Regarde gratuitement des vidéos d’anime sur Zeno Vid
       </div>
     </header>
     <main>
+      <div class="christmas-greeting" role="note" aria-label="Joyeux Noël">
+        <span class="christmas-greeting-star" aria-hidden="true">✧</span>
+        <span class="christmas-greeting-label">Joyeux Noël</span>
+        <span class="christmas-greeting-star christmas-greeting-star-right" aria-hidden="true">✦</span>
+      </div>
       <p class="eyebrow">LA GALERIE VIDÉO</p>
       <h1>Bienvenue dans<br /><em>ma vidéothèque.</em></h1>
       <p class="intro">Regarde tes vidéos d’anime gratuitement sur Zeno Video, sans compte et sans publicité. Retrouve notamment le remake Dragon Ball Super : Beerus et les nouveaux épisodes.</p>
