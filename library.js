@@ -6,6 +6,9 @@ const grid = document.getElementById("video-grid");
 const count = document.getElementById("video-count");
 const empty = document.getElementById("empty-message");
 const categoryFilters = document.getElementById("category-filters");
+const announcementsSection = document.getElementById("announcements-section");
+const announcementGrid = document.getElementById("announcement-grid");
+const announcementCount = document.getElementById("announcement-count");
 
 async function registerDownload(videoId) {
   try {
@@ -121,7 +124,7 @@ async function loadVideos() {
       return null;
     }
 
-    function makeCard(title, description, imageUrl, url, label, video = null, cardType = "normal") {
+    function makeCard(title, description, imageUrl, url, label, video = null, cardType = "normal", targetGrid = grid) {
       const card = document.createElement("article"); card.className = "card";
       const thumb = document.createElement("a"); thumb.className = "thumb"; thumb.href = url;
       if (cardType === "video-announcement") {
@@ -144,7 +147,7 @@ async function loadVideos() {
       };
       card.append(thumb, badge, h, p, action);
       if (video) { const download = makeDownload(video); if (download) card.append(download); }
-      card.append(copy); grid.append(card);
+      card.append(copy); targetGrid.append(card);
     }
 
     function makeFolderCard(category, onClick, isUnlocked = false, access = null) {
@@ -234,6 +237,8 @@ async function loadVideos() {
 
     function renderHome() {
       updateCategoryUrl(null);
+      const homeCarousel = document.getElementById("zeno-announcement-carousel");
+      if (homeCarousel) homeCarousel.hidden = false;
       categoryFilters.replaceChildren();
       categoryFilters.hidden = false;
       const rootCategories = getCategoryChildren(null);
@@ -246,11 +251,14 @@ async function loadVideos() {
       }
 
       grid.replaceChildren();
+      if (announcementGrid) announcementGrid.replaceChildren();
       const uncategorizedVideos = categoryVideos.filter(video => !video.category_id);
-      const total = rootCategories.length + announcements.length + uncategorizedVideos.length;
+      const total = rootCategories.length + uncategorizedVideos.length;
       count.textContent = total + (total > 1 ? " éléments" : " élément");
-      empty.hidden = total !== 0;
-      empty.textContent = "Aucun dossier, aucune annonce ni vidéo disponible pour le moment.";
+      empty.hidden = total !== 0 || announcements.length > 0;
+      empty.textContent = "Aucun dossier ni vidéo disponible pour le moment.";
+      if (announcementsSection) announcementsSection.hidden = announcements.length === 0;
+      if (announcementCount) announcementCount.textContent = announcements.length + (announcements.length > 1 ? " annonces" : " annonce");
       const byAnnouncement = new Map(linkedVideos.map(video => [video.announcement_id, video]));
       for (const announcement of announcements) {
         const linked = byAnnouncement.get(announcement.id);
@@ -259,7 +267,7 @@ async function loadVideos() {
           ? getVideoPageUrl(linked)
           : "announcement.html?id=" + encodeURIComponent(announcement.id);
         const label = isReplaced ? "DISPONIBLE" : "À VENIR";
-        makeCard(announcement.title, isReplaced ? (linked.description || "") : "", isReplaced ? (linked.thumbnail_url || announcement.cover_url) : announcement.cover_url, url, label, isReplaced ? linked : null, "normal");
+        makeCard(announcement.title, isReplaced ? (linked.description || "") : "", isReplaced ? (linked.thumbnail_url || announcement.cover_url) : announcement.cover_url, url, label, isReplaced ? linked : null, "normal", announcementGrid || grid);
       }
       for (const video of uncategorizedVideos) {
         const url = getVideoPageUrl(video);
@@ -355,6 +363,10 @@ async function loadVideos() {
 
     function renderCategory(category, access = null) {
       updateCategoryUrl(category.id);
+      const homeCarousel = document.getElementById("zeno-announcement-carousel");
+      if (homeCarousel) homeCarousel.hidden = true;
+      if (announcementsSection) announcementsSection.hidden = true;
+      if (announcementGrid) announcementGrid.replaceChildren();
       categoryFilters.replaceChildren();
       categoryFilters.hidden = false;
       const categorySource = access?.categories || publicCategories;
