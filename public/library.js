@@ -237,6 +237,8 @@ async function loadVideos() {
 
     function renderHome() {
       updateCategoryUrl(null);
+      const globalSearch = document.querySelector(".global-search");
+      if (globalSearch) globalSearch.hidden = false;
       const homeCarousel = document.getElementById("zeno-announcement-carousel");
       if (homeCarousel) homeCarousel.hidden = false;
       categoryFilters.replaceChildren();
@@ -363,6 +365,8 @@ async function loadVideos() {
 
     function renderCategory(category, access = null) {
       updateCategoryUrl(category.id);
+      const globalSearch = document.querySelector(".global-search");
+      if (globalSearch) globalSearch.hidden = true;
       const homeCarousel = document.getElementById("zeno-announcement-carousel");
       if (homeCarousel) homeCarousel.hidden = true;
       if (announcementsSection) announcementsSection.hidden = true;
