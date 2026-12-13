@@ -315,6 +315,8 @@ checks.push(['Administration : vidéos compactes avec paramètres repliés, filt
 checks.push(['Administration : commandes Monter/Descendre des vidéos visibles hors des paramètres repliés', read('admin.js').includes('if (orderControls) quickHeader.append(orderControls)') && read('admin.js').includes('await saveVideoOrder(reordered)')]);
 checks.push(['Administration : cache actualisé pour la bibliothèque compacte', read('admin.html').includes('admin.js?v=95') && read('admin.html').includes('style.css?v=35')]);
 
+checks.push(['Noël : le message Joyeux Noël reste sur l’accueil et disparaît dès qu’un dossier est ouvert', rootHome.includes('christmas-greeting') && rootHome.includes("const isCategoryView = new URLSearchParams(window.location.search).has('category')") && home.includes('christmas-greeting') && home.includes("const isCategoryView = new URLSearchParams(window.location.search).has('category')") && read('style.css').includes('.category-view .christmas-greeting{display:none!important}') && read('style.css') === readFileSync('public/style.css', 'utf8') && !announcementViewer.includes('christmas-greeting')]);
+
 let failed = false;
 for (const [label, passed] of checks) {
   console.log((passed ? '✓ ' : '✗ ') + label);
