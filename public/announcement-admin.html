@@ -139,7 +139,7 @@ if(new URLSearchParams(location.search).has("embed")){
               <h3>Cloudflare R2</h3>
               <label>Fichier vidéo à envoyer sur R2 (MP4, MOV, WebM ou MKV)<input id="r2-file" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mkv"></label>
               <p id="r2-status" class="admin-message status-pending" aria-live="polite">Envoi sécurisé disponible après activation du Worker R2.</p>
-              <p class="cover-help">Envoi multipart authentifié par morceaux de 8 Mio, avec sauvegarde de reprise sur cet appareil. Limite actuelle : 500 Mio par fichier. Après interruption, sélectionne le même fichier pour reprendre. La lecture et le téléchargement seront assurés par le Worker Zeno.</p>
+              <p class="cover-help">Envoi multipart authentifié par morceaux de 8 Mio, avec sauvegarde de reprise sur cet appareil. Limite actuelle : 600 Mio par fichier. Après interruption, sélectionne le même fichier pour reprendre. La lecture et le téléchargement seront assurés par le Worker Zeno.</p>
             </div>
           </div>
           <button id="save-button" type="submit">Publier l’annonce</button>
