@@ -8,7 +8,7 @@
   <script src="posthog-config.js" defer></script>
   <script src="posthog.js?v=4" defer></script>
   <link rel="stylesheet" href="style.css?v=37">
-<script>
+<script is:inline>
       (() => {
         const isHome = !new URLSearchParams(window.location.search).has('category')
           && (window.location.pathname.endsWith('/zeno-video/') || window.location.pathname.endsWith('/index.html') || window.location.pathname === '/');
