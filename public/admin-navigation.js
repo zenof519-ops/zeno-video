@@ -31,7 +31,18 @@
     const go=(page,focus,persist=true)=>{
       const target=views.find(view=>view.dataset.adminView===page);if(!target)return;
       views.forEach(view=>view.hidden=view!==target);
-      if(persist){const nextUrl=new URL(window.location.href);nextUrl.hash="admin="+page;window.history.replaceState(window.history.state,"",nextUrl);}
+      if(persist){
+        const currentPage=new URLSearchParams(window.location.hash.replace(/^#/, "")).get("admin")||"overview";
+        if(currentPage!==page){
+          const nextUrl=new URL(window.location.href);
+          nextUrl.hash="admin="+page;
+          window.history.pushState(
+            { ...(window.history.state||{}), zenoAdminPage:page },
+            "",
+            nextUrl
+          );
+        }
+      }
       buttons.forEach(button=>button.dataset.adminPage===page?button.setAttribute("aria-current","page"):button.removeAttribute("aria-current"));
       workspace.classList.remove("admin-drawer-open");document.getElementById("admin-mobile-menu")?.setAttribute("aria-expanded","false");
       if(page==="announcements")window.dispatchEvent(new Event("zeno:announcement-manager-opened"));
@@ -86,6 +97,13 @@
     search?.addEventListener("keydown",event=>{if(event.key==="Escape"){results.hidden=true;search.blur();}if(event.key==="Enter"&&!results.hidden)results.querySelector("button")?.click();});
     document.addEventListener("click",event=>{if(!event.target.closest(".admin-search-wrap"))results.hidden=true;});
     window.addEventListener("zeno:admin-reset-home",()=>go("overview"));
+    window.addEventListener("popstate",()=>{
+      // Ne pas restaurer une rubrique protégée si la session administrateur est fermée.
+      if(dashboard.classList.contains("admin-hidden"))return;
+      const requested=new URLSearchParams(window.location.hash.replace(/^#/, "")).get("admin");
+      const page=views.some(view=>view.dataset.adminView===requested)?requested:"overview";
+      go(page,null,false);
+    });
     const requestedPage=new URLSearchParams(window.location.hash.replace(/^#/, "")).get("admin");
     const initialPage=views.some(view=>view.dataset.adminView===requestedPage)?requestedPage:"overview";
     go(initialPage,null,false);
