@@ -74,7 +74,13 @@
   search?.addEventListener("focus", () => { if(search.value.trim()) results.hidden=false; });
 
   const now = new Date();
-  if (now.getMonth() === 11 && now.getDate() >= 1 && now.getDate() <= 31) document.body.classList.add("zeno-christmas");
+  const month = now.getMonth();
+  const day = now.getDate();
+  const isChristmasSeason = month === 11 && day >= 1 && day <= 31;
+  const isChristmasGreeting = month === 11 && day >= 25 && day <= 31;
+  if (isChristmasSeason) document.body.classList.add("zeno-christmas");
+  if (isChristmasGreeting) document.body.classList.add("zeno-christmas-special");
+  if (month === 0) document.body.classList.add("zeno-new-year");
   const year = document.getElementById("zeno-copyright-year");
   if (year) year.textContent = String(now.getFullYear());
 
