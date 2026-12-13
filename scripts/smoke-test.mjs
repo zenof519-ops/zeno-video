@@ -317,6 +317,10 @@ checks.push(['Administration : cache actualisé pour la bibliothèque compacte',
 
 checks.push(['Noël : le message Joyeux Noël reste sur l’accueil et disparaît dès qu’un dossier est ouvert', rootHome.includes('christmas-greeting') && rootHome.includes("const isCategoryView = new URLSearchParams(window.location.search).has('category')") && home.includes('christmas-greeting') && home.includes("const isCategoryView = new URLSearchParams(window.location.search).has('category')") && read('style.css').includes('.category-view .christmas-greeting{display:none!important}') && read('style.css') === readFileSync('public/style.css', 'utf8') && !announcementViewer.includes('christmas-greeting')]);
 
+
+const seasonalScript = read('zeno-enhancements.js');
+checks.push(['Noël : thème classique du 1er au 24, salutation spéciale du 25 au 31, puis bascule de date au Nouvel An', seasonalScript.includes('const isChristmasSeason = month === 11 && day >= 1 && day <= 31;') && seasonalScript.includes('const isChristmasGreeting = month === 11 && day >= 25 && day <= 31;') && seasonalScript.includes('document.body.classList.add("zeno-christmas-special")') && seasonalScript.includes('if (month === 0) document.body.classList.add("zeno-new-year")') && read('style.css').includes('.zeno-christmas-special .christmas-greeting { display: block; }') && read('style.css') === readFileSync('public/style.css', 'utf8') && read('zeno-enhancements.js') === readFileSync('public/zeno-enhancements.js', 'utf8')]);
+
 let failed = false;
 for (const [label, passed] of checks) {
   console.log((passed ? '✓ ' : '✗ ') + label);
