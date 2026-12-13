@@ -322,3 +322,5 @@ for (const [label, passed] of checks) {
 }
 if (failed) process.exit(1);
 console.log('Vérification des routes, ressources, scripts et garde-fous Zeno Video réussie.');
+
+checks.push(['Noël : un sapin central entre Joyeux et Noël porte deux petits cadeaux suspendus en biais dans les deux accueils', home.includes('christmas-greeting-tree-center') && rootHome.includes('christmas-greeting-tree-center') && home.includes('<tspan dx="20">Noël</tspan>') && rootHome.includes('<tspan dx="20">Noël</tspan>') && home.includes('rotate(-18 196.5 70.5)') && home.includes('rotate(18 223.5 72.5)') && readFileSync('src/pages/index.astro', 'utf8').includes('christmas-greeting-tree-center')]);
