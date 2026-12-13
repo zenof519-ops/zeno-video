@@ -1918,6 +1918,13 @@ function prepareCategoryCreation(parentId = null) {
   categoryNameInput?.focus({ preventScroll: true });
 }
 
+function isVideoInAdminCategory(video) {
+  if (!video?.announcement_id) return true;
+  return (announcementsCache || []).some(item =>
+    item.id === video.announcement_id && item.media_type === "video"
+  );
+}
+
 function renderCategoryManager() {
   if (!categoryList) return;
   categoryList.replaceChildren();
@@ -1936,7 +1943,7 @@ function renderCategoryManager() {
     .filter(item => (item.parent_id || null) === (activeAdminFolderId || null));
   visibleCategories = visibleCategories.filter(item => {
     const childCount = categoriesCache.filter(child => child.parent_id === item.id).length;
-    const videoCount = adminVideosCache.filter(video => video.category_id === item.id && !video.announcement_id).length;
+    const videoCount = adminVideosCache.filter(video => video.category_id === item.id && isVideoInAdminCategory(video)).length;
     if (adminCategoryFilter === "subfolders") return childCount > 0;
     if (adminCategoryFilter === "videos") return videoCount > 0;
     if (adminCategoryFilter === "pin") return Boolean(item.is_pin_protected);
@@ -1976,7 +1983,7 @@ function renderCategoryManager() {
       categoryList.scrollIntoView({ behavior: "smooth", block: "start" });
     }));
     const directVideos = adminVideosCache.filter(video =>
-      video.category_id === currentFolder.id && !video.announcement_id
+      video.category_id === currentFolder.id && isVideoInAdminCategory(video)
     );
     if (directVideos.length) {
       const videosButton = document.createElement("button");
@@ -2023,7 +2030,7 @@ function renderCategoryManager() {
   }
 
   for (const category of visibleCategories) {
-    const videosInCategory = adminVideosCache.filter(video => video.category_id === category.id && !video.announcement_id);
+    const videosInCategory = adminVideosCache.filter(video => video.category_id === category.id && isVideoInAdminCategory(video));
     const card = document.createElement("article");
     card.className = "admin-video category-admin-card";
     card.id = "category-admin-folder-" + category.id;
@@ -2133,7 +2140,7 @@ function renderCategoryManager() {
     // une de ses vidéos indépendantes est publiée individuellement.
     const categoryTreeIds = new Set([category.id, ...getCategoryDescendantIds(category.id)]);
     const videosInCategoryTree = adminVideosCache.filter(video =>
-      categoryTreeIds.has(video.category_id) && !video.announcement_id
+      categoryTreeIds.has(video.category_id) && isVideoInAdminCategory(video)
     );
     const isCategoryEffectivelyPublished =
       categoriesCache.some(item => categoryTreeIds.has(item.id) && item.is_published) ||
@@ -2538,7 +2545,7 @@ function getNextVideoSortOrder(categoryId, excludedVideoId = null) {
   const currentOrders = adminVideosCache
     .filter(video =>
       video.id !== excludedVideoId &&
-      !video.announcement_id &&
+      isVideoInAdminCategory(video) &&
       (video.category_id || null) === (categoryId || null)
     )
     .map(video => Number(video.sort_order) || 0);
@@ -2564,7 +2571,7 @@ async function saveVideoOrder(orderedVideos) {
 
 async function moveVideoToPosition(video, requestedPosition, button) {
   const siblings = adminVideosCache
-    .filter(item => !item.announcement_id && (item.category_id || null) === (video.category_id || null))
+    .filter(item => isVideoInAdminCategory(item) && (item.category_id || null) === (video.category_id || null))
     .sort((a,b) => (Number(a.sort_order)||0) - (Number(b.sort_order)||0) || (Date.parse(b.created_at || "") || 0) - (Date.parse(a.created_at || "") || 0));
   const position = Number(requestedPosition);
   const currentIndex = siblings.findIndex(item => item.id === video.id);
@@ -2620,12 +2627,9 @@ async function loadAdminVideos() {
     return;
   }
 
-  const libraryVideos = videos.filter(video => {
-    if (!video.announcement_id) return true;
-    const linkedAnnouncement = announcementsCache.find(item => item.id === video.announcement_id);
-    // Une vidéo d'annonce publiée rejoint aussi la liste normale d'administration.
-    return linkedAnnouncement?.media_type !== "video" || video.is_published;
-  });
+  // Toutes les fiches vidéo restent accessibles dans l'administration, y compris
+  // les épisodes liés à une annonce vidéo qui attendent encore leur publication.
+  const libraryVideos = videos;
 
   adminVideosCache = videos;
   renderCategoryManager();
@@ -2642,7 +2646,7 @@ async function loadAdminVideos() {
   if (activeAdminCategoryId && !categoriesCache.some(category => category.id === activeAdminCategoryId)) activeAdminCategoryId = null;
   const currentCategory = categoriesCache.find(category => category.id === activeAdminCategoryId) || null;
   let visibleVideos = currentCategory
-    ? libraryVideos.filter(video => video.category_id === currentCategory.id && !video.announcement_id)
+    ? libraryVideos.filter(video => video.category_id === currentCategory.id && isVideoInAdminCategory(video))
     : libraryVideos.filter(video => !video.category_id || Boolean(video.announcement_id));
   if (adminVideoFilter === "published") visibleVideos = visibleVideos.filter(video => video.is_published);
   if (adminVideoFilter === "draft") visibleVideos = visibleVideos.filter(video => !video.is_published);
@@ -2760,10 +2764,12 @@ async function loadAdminVideos() {
 
     const categoryLabel = document.createElement("p");
     const videoCategory = categoriesCache.find(category => category.id === video.category_id);
-    categoryLabel.textContent = video.announcement_id ? "Annonce liée · conservée hors des catégories" : "Catégorie : " + (videoCategory ? getCategoryPath(videoCategory) : "Aucune catégorie");
+    categoryLabel.textContent = videoCategory
+      ? "Catégorie : " + getCategoryPath(videoCategory)
+      : (video.announcement_id ? "Annonce liée · hors dossier" : "Aucune catégorie");
     const categoryControls = document.createElement("div");
     categoryControls.className = "category-video-controls";
-    if (!video.announcement_id) {
+    if (isVideoInAdminCategory(video)) {
     const categoryMoveSelect = document.createElement("select");
     categoryMoveSelect.setAttribute("aria-label", "Déplacer " + video.title + " vers une catégorie");
     const noCategoryOption = document.createElement("option");
@@ -2785,10 +2791,10 @@ async function loadAdminVideos() {
     categoryControls.append(categoryMoveSelect, moveButton);
     }
 
-    const sortableVideos = visibleVideos.filter(item => !item.announcement_id);
+    const sortableVideos = visibleVideos.filter(item => isVideoInAdminCategory(item));
     const videoOrderIndex = sortableVideos.findIndex(item => item.id === video.id);
     let orderControls = null;
-    if (!video.announcement_id && videoOrderIndex !== -1 && adminVideoSort === "manual" && adminVideoFilter === "all") {
+    if (isVideoInAdminCategory(video) && videoOrderIndex !== -1 && adminVideoSort === "manual" && adminVideoFilter === "all") {
       orderControls = document.createElement("div");
       orderControls.className = "video-order-controls";
       const orderLabel = document.createElement("span");
@@ -2908,7 +2914,12 @@ async function loadAdminVideos() {
     const quickStatus = document.createElement("span");
     quickStatus.className = "admin-video-quick-status";
     quickStatus.textContent = video.is_published ? "Publiée" : "Non publiée";
-    if (video.announcement_id) quickStatus.textContent = "Annonce liée";
+    if (video.announcement_id) {
+      const linkedAnnouncement = announcementsCache.find(item => item.id === video.announcement_id);
+      quickStatus.textContent = linkedAnnouncement?.media_type === "video"
+        ? (video.is_published ? "Annonce remplacée" : "À publier · annonce liée")
+        : "Annonce liée";
+    }
     quickInfo.append(title, quickStatus);
     const quickCategory = document.createElement("p");
     quickCategory.className = "category-admin-quick-meta";
@@ -4171,8 +4182,8 @@ videoForm.addEventListener("submit", async (event) => {
         showMessage(videoMessage, "Préparation de l'envoi sécurisé vers Mux...");
         const { data: uploadInfo, error: uploadError } = await db.functions.invoke("mux-create-upload", {
           body: {
-            title: selectedAnnouncement?.title || title,
-            description: selectedAnnouncement?.description || description,
+            title,
+            description,
             filename: selectedFile.name,
             content_type: selectedFile.type || "application/octet-stream",
             size: selectedFile.size,
@@ -4259,8 +4270,8 @@ videoForm.addEventListener("submit", async (event) => {
 
     showMessage(videoMessage, "Enregistrement de la vidéo dans la bibliothèque...");
     const videoData = {
-      title: selectedAnnouncement?.title || title,
-      description: selectedAnnouncement?.description || description,
+      title,
+      description,
       provider,
       announcement_id: selectedAnnouncementId,
       category_id: categorySelect.value || null,
