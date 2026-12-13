@@ -1,4 +1,6 @@
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
+
+// Keep smoke checks aligned with cache-busted admin script versions.
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
