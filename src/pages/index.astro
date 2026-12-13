@@ -25,7 +25,9 @@ const pageDescription = 'Regarde gratuitement des vidéos d’anime sur Zeno Vid
     <link rel="stylesheet" href={`${base}style.css?v=39`} />
 <script is:inline>
       (() => {
-        const isHome = !new URLSearchParams(window.location.search).has('category')
+        const isCategoryView = new URLSearchParams(window.location.search).has('category');
+        if (isCategoryView) document.documentElement.classList.add('category-view');
+        const isHome = !isCategoryView
           && (window.location.pathname.endsWith('/zeno-video/') || window.location.pathname.endsWith('/index.html') || window.location.pathname === '/');
         if (!isHome) return;
         const navigationEntry = performance.getEntriesByType('navigation')[0];
