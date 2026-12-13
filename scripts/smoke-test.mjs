@@ -258,6 +258,14 @@ checks.push(['Annonces : positionnement direct par numéro disponible dans les d
   read('admin.js').includes('sort_order: (index + 1) * 1000') &&
   read('announcement-admin.js').includes('sort_order:(index+1)*1000')]);
 
+checks.push(['Classement direct : positionnement numérique des dossiers, sous-dossiers et vidéos dans leur groupe parent, reflété sur le site public',
+  read('admin.js').includes('async function moveCategoryToPosition') &&
+  read('admin.js').includes('categoryPositionInput.type = "number"') &&
+  read('admin.js').includes('async function moveVideoToPosition') &&
+  read('admin.js').includes('videoPositionInput.type = "number"') &&
+  read('admin.js').includes('Le site public reprend ce classement.') &&
+  read('library.js').includes('&order=sort_order.asc,created_at.desc')]);
+
 // Le build Astro copie les fichiers JavaScript publics sans les compiler.
 // On les analyse donc explicitement pour détecter les erreurs de syntaxe avant déploiement.
 for (const file of browserScripts) {
