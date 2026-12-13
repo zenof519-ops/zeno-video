@@ -1783,6 +1783,34 @@ async function saveCategoryOrder(category, direction, button) {
   await loadAdminCategories();
 }
 
+async function moveCategoryToPosition(category, requestedPosition, button) {
+  const siblings = categoriesCache
+    .filter(item => (item.parent_id || null) === (category.parent_id || null))
+    .sort((a,b) => (Number(a.sort_order)||0) - (Number(b.sort_order)||0) || a.name.localeCompare(b.name,"fr"));
+  const position = Number(requestedPosition);
+  const currentIndex = siblings.findIndex(item => item.id === category.id);
+  if (currentIndex < 0) return;
+  if (!Number.isInteger(position) || position < 1 || position > siblings.length) {
+    showMessage(categoryMessage, "Indique une position comprise entre 1 et " + siblings.length + " dans ce dossier parent.");
+    return;
+  }
+  if (currentIndex === position - 1) {
+    showMessage(categoryMessage, "Ce dossier est déjà à cette position.");
+    return;
+  }
+  const [selected] = siblings.splice(currentIndex, 1);
+  siblings.splice(position - 1, 0, selected);
+  button.disabled = true;
+  showMessage(categoryMessage, "Déplacement du dossier vers la position " + position + "…");
+  const results = await Promise.all(siblings.map((item,index) =>
+    db.from("video_categories").update({ sort_order: (index + 1) * 10 }).eq("id", item.id)
+  ));
+  const failed = results.find(result => result.error);
+  if (failed) showMessage(categoryMessage, "Le classement n’a pas pu être entièrement enregistré : " + failed.error.message);
+  else showMessage(categoryMessage, "Dossier déplacé à la position " + position + ". Le site public reprend ce classement.");
+  await loadAdminCategories();
+}
+
 function updateVideoCategorySelect() {
   if (!categorySelect) return;
   const selected = categorySelect.value;
@@ -2203,6 +2231,32 @@ function renderCategoryManager() {
     orderDown.disabled = categoryIndex < 0 || categoryIndex >= siblingsForOrder.length - 1;
     orderDown.hidden = adminCategorySort !== "manual" || adminCategoryFilter !== "all";
     orderDown.addEventListener("click", () => saveCategoryOrder(category, 1, orderDown));
+    const categoryPositionInput = document.createElement("input");
+    categoryPositionInput.type = "number";
+    categoryPositionInput.min = "1";
+    categoryPositionInput.max = String(siblingsForOrder.length);
+    categoryPositionInput.step = "1";
+    categoryPositionInput.value = String(categoryIndex + 1);
+    categoryPositionInput.inputMode = "numeric";
+    categoryPositionInput.className = "category-position-input";
+    categoryPositionInput.setAttribute("aria-label", "Position du dossier " + category.name);
+    categoryPositionInput.title = "Position parmi les dossiers de ce même parent";
+    categoryPositionInput.style.width = "76px";
+    const categoryPositionButton = document.createElement("button");
+    categoryPositionButton.type = "button";
+    categoryPositionButton.className = "alt";
+    categoryPositionButton.textContent = "Déplacer à";
+    categoryPositionButton.title = "Déplacer directement ce dossier à la position saisie";
+    categoryPositionButton.disabled = categoryIndex < 0;
+    categoryPositionButton.addEventListener("click", async () => {
+      categoryPositionButton.disabled = true;
+      try { await moveCategoryToPosition(category, categoryPositionInput.value, categoryPositionButton); }
+      finally { categoryPositionButton.disabled = false; }
+    });
+    categoryPositionInput.addEventListener("keydown", event => {
+      if (event.key === "Enter") { event.preventDefault(); categoryPositionButton.click(); }
+    });
+    categoryOrderControls.append(categoryPositionInput, categoryPositionButton);
     moveControls.append(parentSelect, moveCategoryButton);
 
     const actions = document.createElement("div");
@@ -2507,6 +2561,27 @@ async function saveVideoOrder(orderedVideos) {
   await loadAdminVideos();
 }
 
+async function moveVideoToPosition(video, requestedPosition, button) {
+  const siblings = adminVideosCache
+    .filter(item => !item.announcement_id && (item.category_id || null) === (video.category_id || null))
+    .sort((a,b) => (Number(a.sort_order)||0) - (Number(b.sort_order)||0) || (Date.parse(b.created_at || "") || 0) - (Date.parse(a.created_at || "") || 0));
+  const position = Number(requestedPosition);
+  const currentIndex = siblings.findIndex(item => item.id === video.id);
+  if (currentIndex < 0) return;
+  if (!Number.isInteger(position) || position < 1 || position > siblings.length) {
+    showMessage(videoMessage, "Indique une position comprise entre 1 et " + siblings.length + " dans ce dossier.");
+    return;
+  }
+  if (currentIndex === position - 1) {
+    showMessage(videoMessage, "Cette vidéo est déjà à cette position.");
+    return;
+  }
+  const [selected] = siblings.splice(currentIndex, 1);
+  siblings.splice(position - 1, 0, selected);
+  button.disabled = true;
+  await saveVideoOrder(siblings);
+}
+
 async function saveVideoCategory(video, select, button) {
   button.disabled = true;
   const nextCategoryId = select.value || null;
@@ -2745,7 +2820,31 @@ async function loadAdminVideos() {
         moveDown.disabled = true;
         await saveVideoOrder(reordered);
       });
-      orderControls.append(orderLabel, moveUp, moveDown);
+      const videoPositionInput = document.createElement("input");
+      videoPositionInput.type = "number";
+      videoPositionInput.min = "1";
+      videoPositionInput.max = String(sortableVideos.length);
+      videoPositionInput.step = "1";
+      videoPositionInput.value = String(videoOrderIndex + 1);
+      videoPositionInput.inputMode = "numeric";
+      videoPositionInput.className = "video-position-input";
+      videoPositionInput.setAttribute("aria-label", "Position de " + video.title);
+      videoPositionInput.title = "Position parmi les vidéos de ce même dossier";
+      videoPositionInput.style.width = "76px";
+      const videoPositionButton = document.createElement("button");
+      videoPositionButton.type = "button";
+      videoPositionButton.className = "alt";
+      videoPositionButton.textContent = "Déplacer à";
+      videoPositionButton.title = "Déplacer directement cette vidéo à la position saisie";
+      videoPositionButton.addEventListener("click", async () => {
+        videoPositionButton.disabled = true;
+        try { await moveVideoToPosition(video, videoPositionInput.value, videoPositionButton); }
+        finally { videoPositionButton.disabled = false; }
+      });
+      videoPositionInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") { event.preventDefault(); videoPositionButton.click(); }
+      });
+      orderControls.append(orderLabel, moveUp, moveDown, videoPositionInput, videoPositionButton);
     }
 
     const providerLabel = document.createElement("p");
