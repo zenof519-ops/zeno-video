@@ -103,7 +103,7 @@
     section.className = "zeno-announcement-carousel";
     section.setAttribute("aria-label", "Annonces à la une");
     section.innerHTML = [
-      '<div class="zeno-carousel-heading"><div><span class="zeno-carousel-kicker"><i></i> LE ZENO FLASH</span><h2>À la une</h2><p>Les dernières actualités à découvrir</p></div><span class="zeno-carousel-live"><b></b> ACTUALITÉS</span></div>',
+      '<div class="zeno-carousel-heading"><div><span class="zeno-carousel-kicker"><i></i> ✦ À LA UNE</span><p>Les dernières actualités à découvrir</p></div><span class="zeno-carousel-live"><b></b> ACTUALITÉS</span></div>',
       '<div class="zeno-carousel-shell"><div class="zeno-carousel-stage" aria-live="off"></div>',
       '<div class="zeno-carousel-bottom"><div class="zeno-carousel-pagination" aria-label="Choisir une annonce"></div>',
       '<div class="zeno-carousel-controls"><span class="zeno-carousel-counter" aria-live="polite">0 / 0</span><button type="button" class="zeno-carousel-prev" aria-label="Annonce précédente">‹</button><button type="button" class="zeno-carousel-next" aria-label="Annonce suivante">›</button><button type="button" class="zeno-carousel-pause" aria-label="Mettre le diaporama en pause" title="Pause">Ⅱ</button></div></div>',
@@ -177,13 +177,12 @@
       }
       const shade = document.createElement("div"); shade.className = "zeno-carousel-shade";
       const copy = document.createElement("div"); copy.className = "zeno-carousel-copy";
-      const tag = document.createElement("span"); tag.className = "zeno-carousel-tag"; tag.textContent = "✦ À LA UNE";
       const heading = document.createElement("h3"); heading.textContent = item.title || "Nouvelle annonce Zeno Video";
       const description = document.createElement("p"); description.textContent = String(item.description || "").replace(/\s+/g, " ").trim();
       const link = document.createElement("a"); link.className = "zeno-carousel-cta";
       link.href = "announcement.html?id=" + encodeURIComponent(item.id);
       link.innerHTML = '<span>Découvrir l’annonce</span><b aria-hidden="true">↗</b>';
-      copy.append(tag, heading);
+      copy.append(heading);
       if (description.textContent) copy.append(description);
       copy.append(link); slide.append(backdrop, shade, copy); stage.replaceChildren(slide);
       counter.textContent = (active + 1) + " / " + items.length;
