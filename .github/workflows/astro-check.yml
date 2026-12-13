@@ -123,9 +123,10 @@ jobs:
               found = true;
               if (branchDeployment.status === 'completed') {
                 if (branchDeployment.conclusion !== 'success') {
-                  throw new Error('The automatic branch-based Pages deployment failed; Astro deployment is stopped to avoid racing it.');
+                  console.warn('The automatic Jekyll deployment did not succeed. It is finished, so Astro can safely deploy the authoritative site artifact now.');
+                } else {
+                  console.log('The automatic Jekyll deployment has completed. Astro can now deploy last.');
                 }
-                console.log('The automatic Jekyll deployment has completed. Astro can now deploy last.');
                 break;
               }
             }
