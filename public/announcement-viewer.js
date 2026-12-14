@@ -110,22 +110,22 @@ function renderAnnouncementDescription(container, value) {
       container.append(spacer);
       continue;
     }
-    const source = line.match(/^Source\\s*:\\s*(.+)$/i);
+    const source = line.match(/^Source\s*:\s*(.+)$/i);
     const paragraph = document.createElement("p");
     if (source) {
       const remainder = source[1].trim();
-      const urlMatch = remainder.match(/https?:\\/\\/[^\\s<>"']+/i);
+      const urlMatch = remainder.match(/https?:\/\/[^\s<>"']+/i);
       const rawUrl = urlMatch ? urlMatch[0].replace(/[),.;!?]+$/, "") : "";
       let url;
       try { url = rawUrl ? new URL(rawUrl) : null; } catch {}
       if (url && ["https:", "http:"].includes(url.protocol)) {
-        const label = remainder.slice(0, urlMatch.index).replace(/[\\s|–—:]+$/, "").trim();
+        const label = remainder.slice(0, urlMatch.index).replace(/[\s|–—:]+$/, "").trim();
         const anchor = document.createElement("a");
         anchor.className = "announcement-source-link";
         anchor.href = url.toString();
         anchor.target = "_blank";
         anchor.rel = "noopener noreferrer";
-        anchor.textContent = "Source : " + (label || url.hostname.replace(/^www\\./, ""));
+        anchor.textContent = "Source : " + (label || url.hostname.replace(/^www\./, ""));
         paragraph.append(anchor);
       } else appendDescriptionInline(paragraph, line);
     } else appendDescriptionInline(paragraph, line);
