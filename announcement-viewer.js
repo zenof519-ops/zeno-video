@@ -17,8 +17,10 @@ function iframePlayer(url, title) {
   frame.allow = "autoplay; fullscreen; picture-in-picture; encrypted-media";
   frame.allowFullscreen = true;
   frame.referrerPolicy = "strict-origin-when-cross-origin";
+  frame.style.position = "absolute";
+  frame.style.inset = "0";
   frame.style.width = "100%";
-  frame.style.aspectRatio = "16 / 9";
+  frame.style.height = "100%";
   frame.style.border = "0";
   return frame;
 }
@@ -95,7 +97,10 @@ function appendDescriptionInline(parent, text) {
 }
 function renderAnnouncementDescription(container, value) {
   container.replaceChildren();
-  const lines = String(value || "").replace(/\r\n?/g, "\n").split("\n");
+  const normalized = String(value || "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/\\r?\\n/g, "\n");
+  const lines = normalized.split("\n");
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line) {
@@ -105,19 +110,22 @@ function renderAnnouncementDescription(container, value) {
       container.append(spacer);
       continue;
     }
-    const source = line.match(/^Source\s*:\s*(?:(.*?)\s*\|\s*)?(https?:\/\/\S+)$/i);
+    const source = line.match(/^Source\\s*:\\s*(.+)$/i);
     const paragraph = document.createElement("p");
     if (source) {
-      const rawUrl = source[2].replace(/[),.;!?]+$/, "");
+      const remainder = source[1].trim();
+      const urlMatch = remainder.match(/https?:\\/\\/[^\\s<>"']+/i);
+      const rawUrl = urlMatch ? urlMatch[0].replace(/[),.;!?]+$/, "") : "";
       let url;
-      try { url = new URL(rawUrl); } catch {}
+      try { url = rawUrl ? new URL(rawUrl) : null; } catch {}
       if (url && ["https:", "http:"].includes(url.protocol)) {
+        const label = remainder.slice(0, urlMatch.index).replace(/[\\s|–—:]+$/, "").trim();
         const anchor = document.createElement("a");
         anchor.className = "announcement-source-link";
         anchor.href = url.toString();
         anchor.target = "_blank";
         anchor.rel = "noopener noreferrer";
-        anchor.textContent = "Source : " + (source[1]?.trim() || url.hostname.replace(/^www\./, ""));
+        anchor.textContent = "Source : " + (label || url.hostname.replace(/^www\\./, ""));
         paragraph.append(anchor);
       } else appendDescriptionInline(paragraph, line);
     } else appendDescriptionInline(paragraph, line);
@@ -172,9 +180,12 @@ async function loadAnnouncement() {
         const image = document.createElement("img");
         image.src = cover;
         image.alt = "Couverture de " + item.title;
+        image.style.position = "absolute";
+        image.style.inset = "0";
         image.style.width = "100%";
         image.style.height = "100%";
-        image.style.objectFit = "contain";
+        image.style.objectFit = "cover";
+        image.style.objectPosition = "center";
         preview.append(image);
       }
       const status = document.createElement("p");
@@ -199,9 +210,12 @@ async function loadAnnouncement() {
       const image = document.createElement("img");
       image.src = cover;
       image.alt = "Couverture de " + item.title;
+      image.style.position = "absolute";
+      image.style.inset = "0";
       image.style.width = "100%";
       image.style.height = "100%";
-      image.style.objectFit = "contain";
+      image.style.objectFit = "cover";
+      image.style.objectPosition = "center";
       preview.append(image);
     }
     launch.style.position = "absolute";
@@ -248,7 +262,20 @@ async function loadAnnouncement() {
       } else {
         throw new Error("Hébergeur vidéo non pris en charge.");
       }
-      media.replaceChildren(player);
+      if (player.tagName === "IFRAME") {
+        const playerFrame = document.createElement("div");
+        playerFrame.className = "announcement-player-frame";
+        playerFrame.style.position = "relative";
+        playerFrame.style.width = "100%";
+        playerFrame.style.aspectRatio = "16 / 9";
+        playerFrame.style.overflow = "hidden";
+        playerFrame.style.borderRadius = "12px";
+        playerFrame.style.background = "#000";
+        playerFrame.append(player);
+        media.replaceChildren(playerFrame);
+      } else {
+        media.replaceChildren(player);
+      }
       if (item.video_download_url) {
         const download = document.createElement("a");
         download.href = item.video_download_url;
