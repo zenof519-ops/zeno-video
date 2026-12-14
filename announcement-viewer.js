@@ -63,20 +63,24 @@ function getYouTubeVideoId(value) {
   return videoId;
 }
 function appendDescriptionInline(parent, text) {
-  const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(#[\p{L}\p{N}_]+)/gu;
+  const pattern = /\*\*([^*]+)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(#[\p{L}\p{N}_]+)/gu;
   let cursor = 0;
   for (const match of text.matchAll(pattern)) {
     if (match.index > cursor) parent.append(document.createTextNode(text.slice(cursor, match.index)));
     if (match[1]) {
+      const strong = document.createElement("strong");
+      strong.textContent = match[1];
+      parent.append(strong);
+    } else if (match[2]) {
       let url;
-      try { url = new URL(match[2]); } catch {}
+      try { url = new URL(match[3]); } catch {}
       if (url && ["https:", "http:"].includes(url.protocol)) {
         const link = document.createElement("a");
         link.className = "announcement-inline-link";
         link.href = url.toString();
         link.target = "_blank";
         link.rel = "noopener noreferrer";
-        link.textContent = match[1];
+        link.textContent = match[2];
         parent.append(link);
       } else parent.append(document.createTextNode(match[0]));
     } else {
