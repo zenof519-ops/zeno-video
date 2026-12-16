@@ -4,19 +4,16 @@ const CLOUD_NAME = "wnonuvx4";
 const id = new URLSearchParams(location.search).get("id");
 const media = document.getElementById("announcement-media");
 
-// Revenir à la page d'où l'annonce a été ouverte pour conserver la position
-// exacte dans la liste, au lieu de recharger systématiquement la bibliothèque.
+// Return to the exact library position when the announcement was opened from there.
+const ANNOUNCEMENT_RETURN_KEY = "zeno_announcement_return_scroll";
 const announcementBackLink = document.querySelector('header a[href="index.html"]:not(.brand)');
 if (announcementBackLink) {
   announcementBackLink.addEventListener("click", event => {
+    const hasSavedLibraryPosition = sessionStorage.getItem(ANNOUNCEMENT_RETURN_KEY) !== null;
     let previousPage = null;
     try { previousPage = new URL(document.referrer); } catch {}
-    const cameFromHome = previousPage
-      && previousPage.origin === location.origin
-      && (previousPage.pathname.endsWith("/index.html")
-        || previousPage.pathname.endsWith("/zeno-video/")
-        || previousPage.pathname === "/");
-    if (cameFromHome && history.length > 1) {
+    const cameFromSameSite = previousPage && previousPage.origin === location.origin;
+    if (history.length > 1 && (hasSavedLibraryPosition || cameFromSameSite)) {
       event.preventDefault();
       history.back();
     }
