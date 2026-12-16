@@ -10,6 +10,16 @@ const announcementsSection = document.getElementById("announcements-section");
 const announcementGrid = document.getElementById("announcement-grid");
 const announcementCount = document.getElementById("announcement-count");
 
+// Save the exact library scroll position before opening an announcement.
+const ANNOUNCEMENT_RETURN_KEY = "zeno_announcement_return_scroll";
+window.addEventListener("pageshow", () => {
+  const savedPosition = sessionStorage.getItem(ANNOUNCEMENT_RETURN_KEY);
+  if (savedPosition === null) return;
+  sessionStorage.removeItem(ANNOUNCEMENT_RETURN_KEY);
+  const scrollY = Number(savedPosition);
+  if (Number.isFinite(scrollY)) requestAnimationFrame(() => window.scrollTo(0, scrollY));
+});
+
 async function registerDownload(videoId) {
   try {
     const response = await fetch(`${SUPABASE_URL}/functions/v1/video-counter`, {
@@ -133,6 +143,12 @@ async function loadVideos() {
     function makeCard(title, description, imageUrl, url, label, video = null, cardType = "normal", targetGrid = grid) {
       const card = document.createElement("article"); card.className = "card";
       const thumb = document.createElement("a"); thumb.className = "thumb"; thumb.href = url;
+      const rememberAnnouncementPosition = event => {
+        if (!url.includes("announcement.html?id=")) return;
+        if (event && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
+        sessionStorage.setItem(ANNOUNCEMENT_RETURN_KEY, String(window.scrollY));
+      };
+      thumb.addEventListener("click", rememberAnnouncementPosition);
       if (cardType === "video-announcement") {
         thumb.classList.add("announcement-video-thumb");
         const clock = document.createElement("span"); clock.className = "announcement-clock"; clock.setAttribute("aria-hidden", "true");
@@ -145,6 +161,7 @@ async function loadVideos() {
       const h = document.createElement("h3"); h.textContent = title;
       const p = document.createElement("p"); p.textContent = description || "";
       const action = document.createElement("a"); action.className = "btn"; action.href = url; action.textContent = cardType === "video-announcement" ? "Regarder" : (label === "À VENIR" ? "Voir l'annonce" : "Regarder");
+      action.addEventListener("click", rememberAnnouncementPosition);
       const copy = document.createElement("button"); copy.className = "btn alt"; copy.textContent = "Copier le lien";
       copy.onclick = async () => {
         const link = new URL(url, location.href).href;
