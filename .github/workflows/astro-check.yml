@@ -141,3 +141,111 @@ jobs:
       - name: Deploy Astro site
         id: deployment
         uses: actions/deploy-pages@v4
+
+  post-deploy-http:
+    name: Vérifier les URL publiques après déploiement
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Contrôler le site, ses ressources, le sitemap et le Worker R2
+        run: |
+          node --input-type=module <<'NODE'
+          const base = 'https://zenof519-ops.github.io/zeno-video';
+          const workerHealth = 'https://zeno-video-media.zenof519.workers.dev/health';
+
+          async function get(url) {
+            let lastError;
+            for (let attempt = 1; attempt <= 8; attempt += 1) {
+              try {
+                const response = await fetch(url, {
+                  redirect: 'follow',
+                  signal: AbortSignal.timeout(15000),
+                  headers: { 'User-Agent': 'Zeno-Video-Post-Deploy-Healthcheck' }
+                });
+                if (!response.ok) {
+                  throw new Error(`HTTP ${response.status} ${response.statusText}`);
+                }
+                return response;
+              } catch (error) {
+                lastError = error;
+                if (attempt < 8) {
+                  console.log(`Tentative ${attempt}/8 échouée pour ${url}: ${error.message}`);
+                  await new Promise(resolve => setTimeout(resolve, 5000));
+                }
+              }
+            }
+            throw new Error(`Échec après 8 tentatives pour ${url}: ${lastError?.message}`);
+          }
+
+          async function checkDocument(name, url, expectedType, expectedContent) {
+            const response = await get(url);
+            const type = response.headers.get('content-type') || '';
+            if (!type.toLowerCase().includes(expectedType)) {
+              throw new Error(`${name}: type de contenu inattendu (${type || 'absent'}).`);
+            }
+            const body = await response.text();
+            if (!expectedContent.test(body)) {
+              throw new Error(`${name}: contenu attendu introuvable.`);
+            }
+            console.log(`✓ ${name}: HTTP ${response.status} · ${type}`);
+            return body;
+          }
+
+          const pages = [
+            { name: 'Accueil', url: `${base}/` },
+            { name: 'Administration', url: `${base}/admin.html` }
+          ];
+          const htmlPages = [];
+          for (const page of pages) {
+            htmlPages.push({
+              ...page,
+              html: await checkDocument(page.name, page.url, 'text/html', /<html\b/i)
+            });
+          }
+
+          await checkDocument(
+            'Sitemap XML',
+            `${base}/sitemap.xml`,
+            'xml',
+            /<urlset\b[\s>]/i
+          );
+
+          const workerBody = await checkDocument(
+            'Worker Cloudflare R2',
+            workerHealth,
+            'text/plain',
+            /Zeno Video R2 OK/
+          );
+
+          const assetUrls = new Set();
+          for (const page of htmlPages) {
+            const references = [
+              ...page.html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi),
+              ...page.html.matchAll(/<link\b(?=[^>]*\brel=["'][^"']*stylesheet[^"']*["'])[^>]*\bhref=["']([^"']+)["'][^>]*>/gi)
+            ];
+            for (const match of references) {
+              const url = new URL(match[1], page.url);
+              if (url.origin === new URL(base).origin && url.pathname.startsWith('/zeno-video/')) {
+                assetUrls.add(url.href);
+              }
+            }
+          }
+
+          if (assetUrls.size === 0) {
+            throw new Error('Aucun script ou fichier CSS local trouvé dans les pages contrôlées.');
+          }
+
+          for (const url of assetUrls) {
+            const response = await get(url);
+            const type = (response.headers.get('content-type') || '').toLowerCase();
+            const isCss = /\.css(?:$|\?)/i.test(url);
+            if (isCss ? !type.includes('text/css') : !type.includes('javascript')) {
+              throw new Error(`Ressource ${url}: type de contenu inattendu (${type || 'absent'}).`);
+            }
+            await response.arrayBuffer();
+            console.log(`✓ Ressource ${isCss ? 'CSS' : 'JavaScript'}: ${url}`);
+          }
+
+          console.log(`Contrôle post-déploiement terminé : ${assetUrls.size} ressource(s) locale(s), sitemap et Worker R2 vérifiés.`);
+          NODE
