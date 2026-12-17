@@ -123,7 +123,7 @@ const checks = [
   ['Annonces Mux : création d’un envoi associé à l’annonce', read('announcement-admin.js').includes('mux-create-upload') && read('announcement-admin.js').includes('announcement_id:created.id') && read('announcement-admin.js').includes('mux-pending:')],
   ['Annonces Mux : webhook synchronise le lecteur et la publication publique', muxWebhookFunction.includes('syncAnnouncementMuxState') && muxWebhookFunction.includes('video_url: videoUrl') && muxWebhookFunction.includes('is_published: true')],
   ['Annonce publique : état de traitement Mux affiché', read('announcement-viewer.js').includes('mux-pending:') && read('announcement-viewer.js').includes('mux-error')],
-  ['Annonce publique : lecteur mis à jour dans le build', announcementViewer.includes('announcement-viewer.js?v=10')],
+  ['Annonce publique : lecteur mis à jour dans le build', announcementViewer.includes('announcement-viewer.js?v=12')],
   ['PostHog : configuration publique présente dans le build', existsSync(join(root, 'posthog-config.js'))],
   ['PostHog : SDK chargé depuis le CDN officiel et collecte Web Vitals activée', read('posthog.js').includes('replace(".i.posthog.com", "-assets.i.posthog.com")') && read('posthog.js').includes('capture_performance: { web_vitals: true }')],
   ['PostHog : SDK chargé sur la page d’accueil', home.includes('posthog-config.js') && home.includes('posthog.js?v=4')],
@@ -231,7 +231,7 @@ checks.push(['Annonce publique : texte en gras, hashtags colorés et liens de so
 checks.push(['Accueil : les annonces affichent leur titre sans exposer la description longue, tandis que les épisodes liés gardent leur description', read('library.js').includes('makeCard(announcement.title, isReplaced ? (linked.description || "") : ""')]);
 checks.push(['Annonce publique : fiche dédiée au titre et à la description avec palette dorée distincte', announcementViewer.includes('class="announcement-card"') && announcementViewer.includes('class="announcement-title"') && read('style.css').includes('.announcement-card') && read('style.css').includes('.announcement-description')]);
 checks.push(['Formulaires annonce : syntaxe des hashtags, sources et liens expliquée à la saisie', announcementAdmin.includes('**texte**') && admin.includes('**texte**') && announcementAdmin.includes('Source : Nom | https://exemple.com') && admin.includes('Source : Nom | https://exemple.com')]);
-checks.push(['Annonces : les scripts YouTube utilisent leurs nouvelles versions de cache', announcementAdmin.includes('announcement-admin.js?v=17') && announcementViewer.includes('announcement-viewer.js?v=10')]);
+checks.push(['Annonces : les scripts YouTube utilisent leurs nouvelles versions de cache', announcementAdmin.includes('announcement-admin.js?v=17') && announcementViewer.includes('announcement-viewer.js?v=12')]);
 
 checks.push(['Bibliothèque publique : catégorie et sous-dossier conservés après actualisation, retour accueil réinitialisé', read('library.js').includes('function updateCategoryUrl(categoryId)') && read('library.js').includes('nextUrl.searchParams.set("category", categoryId)') && read('library.js').includes('nextUrl.searchParams.delete("category")') && read('library.js').includes('updateCategoryUrl(category.id);') && read('library.js').includes('function renderHome() {') && read('library.js').includes('updateCategoryUrl(null);') && home.includes('library.js?v=49') && rootHome.includes('library.js?v=49') && readFileSync('src/pages/index.astro', 'utf8').includes('library.js?v=49')]);
 
