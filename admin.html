@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Administration — Zeno Video</title>
-  <link rel="stylesheet" href="style.css?v=35">
+  <link rel="stylesheet" href="style.css?v=36">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mux/upchunk@3" defer></script>
-  <script src="admin.js?v=98" defer></script>
+  <script src="admin.js?v=99" defer></script>
   <script src="announcement-admin.js?v=16" defer></script>
   <script src="admin-navigation.js?v=6" defer></script>
   <script src="zeno-enhancements.js?v=4" defer></script>
@@ -458,11 +458,27 @@
             <p class="cover-help">Téléverse ta vidéo sur OneDrive, copie son lien de partage puis reviens ici. Si le lien n’est pas déjà un lien d’intégration, utilise le bouton pour le transmettre à ChatGPT. Le fichier reste hébergé chez Microsoft OneDrive.</p>
           </div>
           <div id="deepstorage-fields" class="admin-hidden">
-            <label>Fichier vidéo à envoyer sur DeepStorage
-              <input type="file" id="deepstorage-file" accept="video/mp4,video/quicktime,video/webm">
-            </label>
+            <div class="deepstorage-upload-choice">
+              <h3>Option 1 — Envoyer une nouvelle vidéo</h3>
+              <label>Fichier vidéo à envoyer sur DeepStorage
+                <input type="file" id="deepstorage-file" accept="video/mp4,video/quicktime,video/webm">
+              </label>
+              <p class="cover-help">Le fichier choisi sera envoyé depuis ton appareil vers ton stockage DeepStorage.</p>
+            </div>
             <p id="deepstorage-status" class="admin-message status-pending" aria-live="polite">Vérification de l'accès API DeepStorage…</p>
-            <p class="cover-help">Zeno vérifie automatiquement l'accès API. Si l'accès Pro n'est pas actif, cet hébergeur sera refusé et tu pourras en choisir un autre. Les vidéos déjà hébergées sur DeepStorage ne seront pas touchées.</p>
+            <div class="deepstorage-library">
+              <h3>Option 2 — Importer depuis DeepStorage</h3>
+              <p class="cover-help">Parcours les dossiers de ton compte DeepStorage et sélectionne une vidéo déjà stockée. Zeno récupère automatiquement son lien de lecture : aucun lien à copier ni second envoi à effectuer.</p>
+              <div class="deepstorage-browser-controls">
+                <button type="button" id="deepstorage-refresh" class="alt" disabled>Importer des fichiers</button>
+                <button type="button" id="deepstorage-up" class="alt" disabled>↑ Dossier parent</button>
+                <span id="deepstorage-current-path">/</span>
+              </div>
+              <p id="deepstorage-browser-status" class="admin-message" aria-live="polite"></p>
+              <div id="deepstorage-files-list" class="deepstorage-files-list"></div>
+              <p id="deepstorage-selected" class="admin-message success" aria-live="polite"></p>
+            </div>
+            <p class="cover-help">La clé API reste protégée dans Supabase. La sélection d'un fichier déjà stocké ne déclenche aucun nouvel envoi.</p>
           </div>
           <div id="mux-fields" class="admin-hidden">
             <label>Fichier vidéo à envoyer sur Mux (MP4, MOV ou WebM)
