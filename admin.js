@@ -779,7 +779,7 @@ function deepStorageParentPath(path) {
   return parts.length ? "/" + parts.join("/") + "/" : "/";
 }
 function isSupportedDeepStorageVideo(fileName) {
-  return /\.(mp4|m4v|mov|webm)$/i.test(String(fileName || ""));
+  return /\.(mp4|m4v|mov|webm|mkv)$/i.test(String(fileName || ""));
 }
 function formatDeepStorageSize(bytes) {
   const size = Number(bytes || 0);
