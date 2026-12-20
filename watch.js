@@ -327,7 +327,7 @@ async function loadVideo() {
     }
     if (!videos.length) {
       const response = await fetch(
-        `${SUPABASE_URL}/rest/v1/videos?select=id,title,description,thumbnail_url,thumbnail_provider,playback_url,download_url,cloudinary_public_id,format,provider,mux_playback_id,created_at,category_id&id=eq.${encodeURIComponent(id)}&is_published=eq.true`,
+        `${SUPABASE_URL}/rest/v1/videos?select=id,title,description,thumbnail_url,thumbnail_provider,playback_url,download_url,cloudinary_public_id,format,provider,mux_playback_id,created_at,category_id,subtitle_vtt,subtitle_language,subtitle_label&id=eq.${encodeURIComponent(id)}&is_published=eq.true`,
         { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
       );
       if (!response.ok) throw new Error("Impossible de récupérer cette vidéo.");
@@ -487,12 +487,62 @@ async function loadVideo() {
       media.style.height = "auto";
       media.style.display = "block";
       media.style.background = "#000";
+      let subtitleTrack = null;
+      let subtitleUrl = null;
+      if (video.subtitle_vtt && /^WEBVTT(?:\s|$)/i.test(video.subtitle_vtt.trim())) {
+        subtitleUrl = URL.createObjectURL(new Blob([video.subtitle_vtt], { type: "text/vtt;charset=utf-8" }));
+        subtitleTrack = document.createElement("track");
+        subtitleTrack.kind = "subtitles";
+        subtitleTrack.label = video.subtitle_label || "Français";
+        subtitleTrack.srclang = video.subtitle_language || "fr";
+        subtitleTrack.src = subtitleUrl;
+        subtitleTrack.default = true;
+        media.appendChild(subtitleTrack);
+        subtitleTrack.addEventListener("load", () => {
+          try { subtitleTrack.track.mode = "showing"; } catch {}
+        }, { once: true });
+      }
       media.src = video.playback_url;
       media.addEventListener("playing", registerViewOnce);
       media.addEventListener("error", () => {
         console.error("Erreur de lecture DeepStorage :", media.error);
       });
-      wrap.replaceChildren(media);
+      const subtitleControls = document.createElement("div");
+      subtitleControls.className = "subtitle-controls";
+      subtitleControls.style.cssText = "display:flex;align-items:center;gap:8px;margin:10px 0;color:inherit;";
+      const subtitleLabel = document.createElement("label");
+      subtitleLabel.textContent = "Sous-titres : ";
+      const subtitleSelect = document.createElement("select");
+      subtitleSelect.setAttribute("aria-label", "Choisir les sous-titres");
+      subtitleSelect.style.cssText = "max-width:100%;padding:8px;border-radius:8px;background:#211b35;color:inherit;border:1px solid #76649a;";
+      const offOption = document.createElement("option");
+      offOption.value = "off";
+      offOption.textContent = "Désactivés";
+      subtitleSelect.appendChild(offOption);
+      if (subtitleTrack) {
+        const onOption = document.createElement("option");
+        onOption.value = "fr";
+        onOption.textContent = video.subtitle_label || "Français";
+        subtitleSelect.appendChild(onOption);
+        subtitleSelect.value = "fr";
+      } else {
+        subtitleSelect.disabled = true;
+      }
+      subtitleSelect.addEventListener("change", () => {
+        if (!media.textTracks) return;
+        for (const track of media.textTracks) track.mode = "disabled";
+        if (subtitleSelect.value !== "off" && media.textTracks.length) media.textTracks[0].mode = "showing";
+      });
+      subtitleLabel.appendChild(subtitleSelect);
+      subtitleControls.appendChild(subtitleLabel);
+      wrap.replaceChildren(media, subtitleControls);
+      if (!subtitleTrack) {
+        const subtitleNote = document.createElement("p");
+        subtitleNote.className = "stats-note";
+        subtitleNote.textContent = "Aucun fichier de sous-titres français n’est encore associé à cet épisode. Ajoute son fichier SRT ou VTT depuis l’administration.";
+        wrap.appendChild(subtitleNote);
+      }
+      media.addEventListener("emptied", () => { if (subtitleUrl) URL.revokeObjectURL(subtitleUrl); }, { once: true });
       downloadButton.href = video.download_url || video.playback_url;
       downloadButton.hidden = false;
     } else if (provider === "r2" && video.playback_url) {
