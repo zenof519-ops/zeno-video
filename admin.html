@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="style.css?v=36">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mux/upchunk@3" defer></script>
-  <script src="admin.js?v=101" defer></script>
+  <script src="admin.js?v=102" defer></script>
   <script src="announcement-admin.js?v=16" defer></script>
   <script src="admin-navigation.js?v=6" defer></script>
   <script src="zeno-enhancements.js?v=4" defer></script>
@@ -456,6 +456,12 @@
               <button type="button" id="onedrive-chatgpt-button" class="alt">Copier le lien et ouvrir ChatGPT</button>
             </div>
             <p class="cover-help">Téléverse ta vidéo sur OneDrive, copie son lien de partage puis reviens ici. Si le lien n’est pas déjà un lien d’intégration, utilise le bouton pour le transmettre à ChatGPT. Le fichier reste hébergé chez Microsoft OneDrive.</p>
+          </div>
+          <div class="subtitle-upload-field">
+            <label for="subtitle-file">Sous-titres français (facultatif — SRT ou VTT)
+              <input type="file" id="subtitle-file" accept=".srt,.vtt,text/vtt,application/x-subrip">
+            </label>
+            <p class="cover-help">Ajoute le fichier de sous-titres correspondant exactement à cet épisode. Zeno convertit automatiquement le SRT en WebVTT pour l’afficher avec le bouton CC. Si tu modifies une vidéo sans choisir un nouveau fichier, ses sous-titres existants sont conservés.</p>
           </div>
           <div id="deepstorage-fields" class="admin-hidden">
             <div class="deepstorage-upload-choice">
