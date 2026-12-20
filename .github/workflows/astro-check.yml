@@ -32,13 +32,13 @@ jobs:
       - name: Smoke-test generated pages and assets
         run: npm run test:smoke
       - name: Upload GitHub Pages artifact
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/astro-integration' || github.ref == 'refs/heads/main')
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
 
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/astro-integration' || github.ref == 'refs/heads/main')
     needs: build
     runs-on: ubuntu-latest
     environment:
