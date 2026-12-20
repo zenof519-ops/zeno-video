@@ -78,6 +78,7 @@ const oneDriveHelperMessage = document.getElementById("onedrive-helper-message")
 const oneDriveChatGPTButton = document.getElementById("onedrive-chatgpt-button");
 const deepStorageFields = document.getElementById("deepstorage-fields");
 const deepStorageFileInput = document.getElementById("deepstorage-file");
+const subtitleFileInput = document.getElementById("subtitle-file");
 const deepStorageStatusElement = document.getElementById("deepstorage-status");
 const deepStorageRefreshButton = document.getElementById("deepstorage-refresh");
 const deepStorageUpButton = document.getElementById("deepstorage-up");
@@ -1431,6 +1432,7 @@ announcementSelect.addEventListener("change", () => {
 
 function resetVideoForm() {
   videoForm.reset();
+  if (subtitleFileInput) subtitleFileInput.value = "";
   editingId = null;
   editingVideo = null;
   videoFormat = "mp4";
@@ -4017,6 +4019,31 @@ async function loadR2Usage() {
 
 videoForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  let subtitleVtt = null;
+  const subtitleFile = subtitleFileInput?.files?.[0] || null;
+  if (subtitleFile) {
+    if (subtitleFile.size > 5 * 1024 * 1024) {
+      showMessage(videoMessage, "Le fichier de sous-titres dépasse 5 Mio. Choisis un fichier SRT ou VTT plus léger.");
+      return;
+    }
+    try {
+      let subtitleText = (await subtitleFile.text()).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
+      if (/\.vtt$/i.test(subtitleFile.name)) {
+        if (!/^WEBVTT(?:\s|$)/i.test(subtitleText)) throw new Error("Le fichier VTT ne commence pas par WEBVTT.");
+        subtitleVtt = subtitleText;
+      } else if (/\.srt$/i.test(subtitleFile.name)) {
+        subtitleVtt = "WEBVTT\n\n" + subtitleText.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
+      } else {
+        throw new Error("Format non pris en charge. Utilise un fichier .srt ou .vtt.");
+      }
+      if (!/\d{2}:\d{2}:\d{2}\.\d{3}\s+-->\s+\d{2}:\d{2}:\d{2}\.\d{3}/.test(subtitleVtt)) {
+        throw new Error("Aucun repère temporel de sous-titres valide n'a été trouvé.");
+      }
+    } catch (subtitleError) {
+      showMessage(videoMessage, "Sous-titres non ajoutés : " + subtitleError.message);
+      return;
+    }
+  }
 
   const provider = providerSelect.value;
   const title = document.getElementById("video-name").value.trim();
@@ -4442,6 +4469,9 @@ videoForm.addEventListener("submit", async (event) => {
       thumbnail_cloudinary_public_id: thumbnailCloudinaryPublicId,
       thumbnail_imagekit_file_id: thumbnailImageKitFileId,
       format: ["cloudinary", "r2"].includes(provider) ? videoFormat : null,
+      subtitle_vtt: subtitleVtt ?? editingVideo?.subtitle_vtt ?? null,
+      subtitle_language: "fr",
+      subtitle_label: "Français",
       mux_upload_id: provider === "mux" ? (editingVideo?.mux_upload_id || null) : null,
       mux_asset_id: provider === "mux" ? (editingVideo?.mux_asset_id || null) : null,
       mux_playback_id: provider === "mux" ? (editingVideo?.mux_playback_id || null) : null,
