@@ -844,7 +844,7 @@ async function loadDeepStorageFiles(path = deepStorageCurrentPath, offset = 0, a
           showMessage(deepStorageBrowserStatus, "Le lien de lecture fourni par DeepStorage n'est pas une URL HTTPS valide.");
           return;
         }
-        selectedDeepStorageFile = { id: file.id || file.file_id || null, name: fileName, size: file.size, link: directUrl.toString() };
+        selectedDeepStorageFile = { id: file.id || file.file_id || null, name: fileName, size: file.size, link: directUrl.toString(), path };
         deepStorageFileInput.value = "";
         const titleInput = document.getElementById("video-name");
         if (!titleInput.value.trim()) titleInput.value = fileName.replace(/\.[^.]+$/, "");
@@ -4268,8 +4268,27 @@ videoForm.addEventListener("submit", async (event) => {
     } else if (provider === "deepstorage") {
       publicId = null;
       if (selectedDeepStorageAsset) {
-        playbackUrl = selectedDeepStorageAsset.link;
-        downloadUrl = selectedDeepStorageAsset.link;
+        const sourcePath = String(selectedDeepStorageAsset.path || "/");
+        const isAlreadyPublic = sourcePath.toLowerCase().startsWith("/shareable folder/");
+        if (isAlreadyPublic) {
+          playbackUrl = selectedDeepStorageAsset.link;
+        } else {
+          if (!selectedDeepStorageAsset.id) {
+            throw new Error("DeepStorage n'a pas renvoyé l'identifiant de ce fichier. Actualise la liste puis sélectionne-le à nouveau.");
+          }
+          showMessage(videoMessage, "Publication sécurisée dans le dossier public DeepStorage… L’original reste à sa place, sans second téléversement.");
+          const publication = await invokeDeepStorage({
+            action: "publish",
+            file_id: selectedDeepStorageAsset.id,
+            path: sourcePath,
+            link: selectedDeepStorageAsset.link
+          });
+          if (!publication?.published) {
+            throw new Error(publication?.error || "DeepStorage n'a pas confirmé la publication du fichier.");
+          }
+          playbackUrl = publication.link || selectedDeepStorageAsset.link;
+        }
+        downloadUrl = playbackUrl;
         videoFormat = selectedDeepStorageAsset.name.split(".").pop()?.toLowerCase() || null;
       } else if (selectedFile) {
         showMessage(videoMessage, "Préparation de l'envoi sécurisé vers DeepStorage…");

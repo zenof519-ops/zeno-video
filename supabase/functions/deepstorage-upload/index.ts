@@ -181,6 +181,99 @@ Deno.serve(async (req: Request) => {
     }, 503);
   }
 
+  if (operation === "list") {
+    const account = await deepStorageAccount();
+    if (!account.available) return json({ error: account.message, code: account.code }, account.status);
+    const scopes = Array.isArray(account.data?.key?.scopes) ? account.data.key.scopes : [];
+    if (!scopes.includes("read")) {
+      return json({ error: "La clé API DeepStorage doit disposer du droit « read » pour afficher les fichiers.", code: "read_scope_missing" }, 403);
+    }
+    const requestedPath = String(payload.path || "/").trim();
+    const offset = Number(payload.offset || 0);
+    if (!requestedPath.startsWith("/") || requestedPath.includes("..") || !Number.isSafeInteger(offset) || offset < 0) {
+      return json({ error: "Dossier ou pagination invalide.", code: "invalid_path" }, 400);
+    }
+    const path = requestedPath.endsWith("/") ? requestedPath : requestedPath + "/";
+    const query = new URLSearchParams({ path, offset: String(offset) });
+    const listed = await upstreamJson("https://deepstorage.dev/api/v1/files?" + query.toString(), { method: "GET" });
+    if (!listed.ok) return json(listed.data, listed.status);
+    return json(listed.data);
+  }
+
+
+  if (operation === "publish") {
+    const account = await deepStorageAccount();
+    if (!account.available) return json({ error: account.message, code: account.code }, account.status);
+
+    const scopes = Array.isArray(account.data?.key?.scopes) ? account.data.key.scopes : [];
+    if (!scopes.includes("write")) {
+      return json({ error: "La clé API DeepStorage doit disposer du droit « write » pour publier une vidéo.", code: "write_scope_missing" }, 403);
+    }
+
+    const fileId = String(payload.file_id || "").trim();
+    if (!/^[A-Za-z0-9_-]{8,128}$/.test(fileId)) {
+      return json({ error: "Identifiant de fichier DeepStorage invalide.", code: "invalid_file_id" }, 400);
+    }
+
+    const sourcePath = String(payload.path || "/").trim();
+    const link = String(payload.link || "").trim();
+    let parsedLink: URL;
+    try {
+      parsedLink = new URL(link);
+      if (parsedLink.protocol !== "https:" || parsedLink.hostname !== "share.deepstorage.dev") throw new Error();
+    } catch {
+      return json({ error: "DeepStorage n'a pas fourni de lien public de lecture valide.", code: "invalid_share_link" }, 400);
+    }
+
+    if (sourcePath.toLowerCase().startsWith("/shareable folder/")) {
+      return json({ published: true, already_public: true, link: parsedLink.toString() });
+    }
+
+    const copied = await upstreamJson(
+      "https://deepstorage.dev/api/v1/files/" + encodeURIComponent(fileId) + "/copy",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: "/Shareable Folder/" })
+      }
+    );
+
+    if (!copied.ok) {
+      if (copied.status === 409 && copied.data?.code === "already_exists") {
+        let offset = 0;
+        let found = false;
+        for (let page = 0; page < 20; page++) {
+          const query = new URLSearchParams({ path: "/Shareable Folder/", offset: String(offset) });
+          const listed = await upstreamJson("https://deepstorage.dev/api/v1/files?" + query.toString(), { method: "GET" });
+          if (!listed.ok) break;
+          if (Array.isArray(listed.data?.files) && listed.data.files.some((item: any) => item.link === parsedLink.toString())) {
+            found = true;
+            break;
+          }
+          if (!listed.data?.has_more) break;
+          const nextOffset = Number(listed.data.next_offset);
+          if (!Number.isSafeInteger(nextOffset) || nextOffset <= offset) break;
+          offset = nextOffset;
+        }
+        if (found) {
+          return json({ published: true, already_public: true, link: parsedLink.toString() });
+        }
+        return json({
+          error: "Un fichier portant déjà ce nom existe dans le dossier public DeepStorage, mais son lien est différent. Renomme le fichier source puis réessaie.",
+          code: "shareable_name_conflict"
+        }, 409);
+      }
+      return json(copied.data, copied.status);
+    }
+
+    return json({
+      published: true,
+      already_public: false,
+      link: copied.data?.link || parsedLink.toString(),
+      copy_id: copied.data?.id || null
+    });
+  }
+
   if (operation === "start") {
     const account = await deepStorageAccount();
     if (!account.available) {
