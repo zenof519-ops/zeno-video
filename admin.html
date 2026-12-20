@@ -6,7 +6,7 @@
   <title>Administration — Zeno Video</title>
   <link rel="stylesheet" href="style.css?v=14">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="admin.js?v=29" defer></script>
+  <script src="admin.js?v=30" defer></script>
 </head>
 <body>
   <header>
@@ -142,10 +142,10 @@
             </div>
             <p id="deepstorage-status" class="admin-message status-pending" aria-live="polite">Vérification de l'accès API DeepStorage…</p>
             <div class="deepstorage-library">
-              <h3>Option 2 — Importer une vidéo déjà stockée</h3>
-              <p class="cover-help">Retrouve ici les vidéos envoyées depuis Telegram ou déjà présentes dans ton compte DeepStorage. Zeno récupère leur lien de lecture : le fichier n'est pas téléversé une deuxième fois.</p>
+              <h3>Importer des fichiers DeepStorage</h3>
+              <p class="cover-help">Parcours les dossiers de ton compte DeepStorage et sélectionne une vidéo déjà stockée. Zeno récupère automatiquement son lien de lecture : aucun lien à copier ni second envoi à effectuer.</p>
               <div class="deepstorage-browser-controls">
-                <button type="button" id="deepstorage-refresh" class="alt">Afficher mes fichiers</button>
+                <button type="button" id="deepstorage-refresh" class="alt">Importer des fichiers</button>
                 <button type="button" id="deepstorage-up" class="alt" disabled>↑ Dossier parent</button>
                 <span id="deepstorage-current-path">/</span>
               </div>
@@ -154,7 +154,7 @@
               <p id="deepstorage-selected" class="admin-message success" aria-live="polite"></p>
             </div>
           </div>
-          <button type="submit" id="save-button">Envoyer et ajouter la vidéo</button>
+          <button type="submit" id="save-button">Enregistrer et publier la vidéo</button>
           <button type="button" id="cancel-edit" class="alt admin-hidden">Annuler la modification</button>
         </form>
         <p id="video-message" class="admin-message"></p>
