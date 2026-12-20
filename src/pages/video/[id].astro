@@ -27,7 +27,7 @@ const structuredVideo = !requiresPin && thumbnailUrl && video.uploadDate ? {
   ...(video.contentUrl ? { contentUrl: video.contentUrl } : {}),
   ...(video.embedUrl ? { embedUrl: video.embedUrl } : {})
 } : null;
-const structuredPage = requiresPin ? {
+const structuredPage = !structuredVideo ? {
   "@context": "https://schema.org",
   "@type": "WebPage",
   name: pageTitle,
