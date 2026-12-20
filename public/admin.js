@@ -79,6 +79,12 @@ const oneDriveChatGPTButton = document.getElementById("onedrive-chatgpt-button")
 const deepStorageFields = document.getElementById("deepstorage-fields");
 const deepStorageFileInput = document.getElementById("deepstorage-file");
 const deepStorageStatusElement = document.getElementById("deepstorage-status");
+const deepStorageRefreshButton = document.getElementById("deepstorage-refresh");
+const deepStorageUpButton = document.getElementById("deepstorage-up");
+const deepStorageCurrentPathElement = document.getElementById("deepstorage-current-path");
+const deepStorageBrowserStatus = document.getElementById("deepstorage-browser-status");
+const deepStorageFilesList = document.getElementById("deepstorage-files-list");
+const deepStorageSelectedLabel = document.getElementById("deepstorage-selected");
 const muxFields = document.getElementById("mux-fields");
 const muxFileInput = document.getElementById("mux-file");
 const muxStatusElement = document.getElementById("mux-status");
@@ -94,6 +100,8 @@ const cancelEditButton = document.getElementById("cancel-edit");
 let editingId = null;
 let editingVideo = null;
 let deepStorageStatus = { checked: false, available: false, message: "Vérification de l'accès API DeepStorage…" };
+let deepStorageCurrentPath = "/";
+let selectedDeepStorageFile = null;
 let r2Status = { available: false, message: "Service R2 en attente de configuration." };
 let videoFormat = "mp4";
 let currentThumbnailUrl = null;
@@ -757,10 +765,127 @@ async function checkDeepStorageAvailability(force = false) {
   showDeepStorageStatus();
   if (providerSelect.value === "deepstorage") {
     deepStorageFileInput.disabled = !deepStorageStatus.available;
+    deepStorageRefreshButton.disabled = !deepStorageStatus.available;
+    deepStorageUpButton.disabled = !deepStorageStatus.available || deepStorageCurrentPath === "/";
     saveButton.disabled = !deepStorageStatus.available && !editingId;
   }
   return deepStorageStatus.available;
 }
+
+
+function deepStorageParentPath(path) {
+  const parts = String(path || "/").split("/").filter(Boolean);
+  parts.pop();
+  return parts.length ? "/" + parts.join("/") + "/" : "/";
+}
+function isSupportedDeepStorageVideo(fileName) {
+  return /\.(mp4|m4v|mov|webm)$/i.test(String(fileName || ""));
+}
+function formatDeepStorageSize(bytes) {
+  const size = Number(bytes || 0);
+  if (!Number.isFinite(size) || size < 0) return "Taille inconnue";
+  if (size < 1024 * 1024) return Math.round(size / 1024) + " Ko";
+  if (size < 1024 * 1024 * 1024) return (size / (1024 * 1024)).toFixed(1) + " Mo";
+  return (size / (1024 * 1024 * 1024)).toFixed(2) + " Go";
+}
+async function loadDeepStorageFiles(path = deepStorageCurrentPath, offset = 0, append = false) {
+  if (!deepStorageStatus.available) {
+    showMessage(deepStorageBrowserStatus, "L'accès à DeepStorage n'est pas disponible.");
+    return;
+  }
+  deepStorageCurrentPath = path;
+  deepStorageCurrentPathElement.textContent = path;
+  deepStorageUpButton.disabled = path === "/";
+  deepStorageRefreshButton.disabled = true;
+  showMessage(deepStorageBrowserStatus, "Lecture des fichiers DeepStorage…");
+  try {
+    const result = await invokeDeepStorage({ action: "list", path, offset });
+    if (!append) deepStorageFilesList.replaceChildren();
+    const folders = Array.isArray(result.folders) ? result.folders : [];
+    if (!append) {
+      for (const folderEntry of folders) {
+        const folderName = typeof folderEntry === "string" ? folderEntry : (folderEntry.name || folderEntry.path || "");
+        if (!folderName) continue;
+        const folderButton = document.createElement("button");
+        folderButton.type = "button";
+        folderButton.className = "alt deepstorage-folder";
+        folderButton.textContent = "📁 " + folderName;
+        folderButton.addEventListener("click", () => {
+          selectedDeepStorageFile = null;
+          deepStorageFileInput.value = "";
+          deepStorageSelectedLabel.textContent = "";
+          const nextPath = folderName.startsWith("/") ? folderName : path + folderName.replace(/^\/+|\/+$/g, "") + "/";
+          loadDeepStorageFiles(nextPath, 0, false);
+        });
+        deepStorageFilesList.append(folderButton);
+      }
+    }
+    const files = Array.isArray(result.files) ? result.files : [];
+    for (const file of files) {
+      const fileName = file.name || file.filename || "Fichier sans nom";
+      const fileUrl = file.link || file.url || file.download_url || file.public_url || null;
+      const card = document.createElement("article");
+      card.className = "deepstorage-file-card";
+      const name = document.createElement("strong");
+      name.textContent = fileName;
+      const details = document.createElement("span");
+      details.textContent = formatDeepStorageSize(file.size);
+      card.append(name, details);
+      const selectButton = document.createElement("button");
+      selectButton.type = "button";
+      selectButton.textContent = isSupportedDeepStorageVideo(fileName) ? "Sélectionner cette vidéo" : "Format non pris en charge";
+      selectButton.disabled = !isSupportedDeepStorageVideo(fileName) || !fileUrl;
+      selectButton.addEventListener("click", () => {
+        let directUrl;
+        try {
+          directUrl = new URL(fileUrl);
+          if (directUrl.protocol !== "https:") throw new Error();
+        } catch {
+          showMessage(deepStorageBrowserStatus, "Le lien de lecture fourni par DeepStorage n'est pas une URL HTTPS valide.");
+          return;
+        }
+        selectedDeepStorageFile = { id: file.id || file.file_id || null, name: fileName, size: file.size, link: directUrl.toString() };
+        deepStorageFileInput.value = "";
+        const titleInput = document.getElementById("video-name");
+        if (!titleInput.value.trim()) titleInput.value = fileName.replace(/\.[^.]+$/, "");
+        deepStorageSelectedLabel.textContent = "✓ Vidéo sélectionnée : " + fileName + " · " + formatDeepStorageSize(file.size) + " · aucun nouvel envoi du fichier.";
+        showMessage(videoMessage, "Vidéo sélectionnée depuis DeepStorage. Ajoute une description ou une couverture si tu le souhaites, puis enregistre.");
+      });
+      card.append(selectButton);
+      deepStorageFilesList.append(card);
+    }
+    if (!append && !files.length && !folders.length) {
+      showMessage(deepStorageBrowserStatus, "Aucun fichier dans ce dossier.");
+    } else {
+      showMessage(deepStorageBrowserStatus, files.length + " fichier(s) affiché(s) sur cette page.");
+    }
+    if (result.has_more) {
+      const moreButton = document.createElement("button");
+      moreButton.type = "button";
+      moreButton.className = "alt";
+      moreButton.textContent = "Charger la suite";
+      moreButton.addEventListener("click", () => {
+        moreButton.remove();
+        loadDeepStorageFiles(path, Number(result.next_offset || offset + files.length), true);
+      });
+      deepStorageFilesList.append(moreButton);
+    }
+  } catch (error) {
+    showMessage(deepStorageBrowserStatus, "Impossible de lire le stockage : " + error.message);
+  } finally {
+    deepStorageRefreshButton.disabled = !deepStorageStatus.available;
+    deepStorageUpButton.disabled = !deepStorageStatus.available || deepStorageCurrentPath === "/";
+  }
+}
+deepStorageRefreshButton.addEventListener("click", () => loadDeepStorageFiles(deepStorageCurrentPath, 0, false));
+deepStorageUpButton.addEventListener("click", () => loadDeepStorageFiles(deepStorageParentPath(deepStorageCurrentPath), 0, false));
+deepStorageFileInput.addEventListener("change", () => {
+  if (deepStorageFileInput.files.length) {
+    selectedDeepStorageFile = null;
+    deepStorageSelectedLabel.textContent = "";
+  }
+});
+
 
 async function sendDeepStorageBinary(action, params, blob) {
   const { data: sessionData, error: sessionError } = await db.auth.getSession();
@@ -893,7 +1018,11 @@ function updateProviderFields() {
   bunnyDownloadUrlInput.disabled = !isBunny;
 
   if (!isCloudinary) videoFileInput.value = "";
-  if (!isDeepStorage) deepStorageFileInput.value = "";
+  if (!isDeepStorage) {
+    deepStorageFileInput.value = "";
+    selectedDeepStorageFile = null;
+    deepStorageSelectedLabel.textContent = "";
+  }
   if (!isMux) muxFileInput.value = "";
   videoFileInput.disabled = !isCloudinary || Boolean(editingId);
   deepStorageFileInput.disabled = !isDeepStorage || !deepStorageStatus.available;
@@ -1324,6 +1453,12 @@ function resetVideoForm() {
   oneDriveDownloadUrlInput.value = "";
   bunnyDownloadUrlInput.value = "";
   deepStorageFileInput.value = "";
+  selectedDeepStorageFile = null;
+  deepStorageCurrentPath = "/";
+  deepStorageCurrentPathElement.textContent = "/";
+  deepStorageFilesList.replaceChildren();
+  deepStorageBrowserStatus.textContent = "";
+  deepStorageSelectedLabel.textContent = "";
   muxFileInput.value = "";
   r2FileInput.value = "";
   bunnyVideoIdInput.value = "";
@@ -3891,6 +4026,7 @@ videoForm.addEventListener("submit", async (event) => {
     : provider === "deepstorage" ? deepStorageFileInput.files[0]
     : provider === "mux" ? muxFileInput.files[0]
     : provider === "r2" ? r2FileInput.files[0] : null;
+  const selectedDeepStorageAsset = provider === "deepstorage" ? selectedDeepStorageFile : null;
   const selectedCover = getCroppedCoverFile(coverFileInput);
   const selectedAnnouncementId = announcementSelect.value || null;
   const selectedAnnouncement = selectedAnnouncementId ? announcementsCache.find(item => item.id === selectedAnnouncementId) : null;
@@ -3948,12 +4084,12 @@ videoForm.addEventListener("submit", async (event) => {
     return;
   }
 
-  if (provider === "deepstorage" && !editingId && !selectedFile) {
-    showMessage(videoMessage, "Choisis le fichier vidéo à envoyer sur DeepStorage.");
+  if (provider === "deepstorage" && !editingId && !selectedFile && !selectedDeepStorageAsset) {
+    showMessage(videoMessage, "Choisis un fichier dans la galerie ou importe une vidéo déjà stockée sur DeepStorage.");
     return;
   }
 
-  if (provider === "deepstorage" && selectedFile && !deepStorageStatus.available) {
+  if (provider === "deepstorage" && (selectedFile || selectedDeepStorageAsset) && !deepStorageStatus.available) {
     showMessage(videoMessage, deepStorageStatus.message || "L'accès API DeepStorage n'est pas disponible. Choisis un autre hébergeur.");
     await checkDeepStorageAvailability(true);
     return;
@@ -4131,7 +4267,11 @@ videoForm.addEventListener("submit", async (event) => {
       }
     } else if (provider === "deepstorage") {
       publicId = null;
-      if (selectedFile) {
+      if (selectedDeepStorageAsset) {
+        playbackUrl = selectedDeepStorageAsset.link;
+        downloadUrl = selectedDeepStorageAsset.link;
+        videoFormat = selectedDeepStorageAsset.name.split(".").pop()?.toLowerCase() || null;
+      } else if (selectedFile) {
         showMessage(videoMessage, "Préparation de l'envoi sécurisé vers DeepStorage…");
         const uploaded = await uploadToDeepStorage(selectedFile);
         playbackUrl = uploaded.link;
