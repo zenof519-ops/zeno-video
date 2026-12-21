@@ -319,7 +319,7 @@ checks.push(['Administration : dossiers compacts avec paramètres repliés, fil 
 checks.push(['Administration : commandes Monter/Descendre des dossiers visibles hors des paramètres repliés', read('admin.js').includes('categoryOrderControls.append(orderUp, orderDown, categoryPositionInput, categoryPositionButton)') && read('admin.js').includes('cardHeader.append(cardTitle, categoryOrderControls, openFolder)')]);
 checks.push(['Administration : vidéos compactes avec paramètres repliés, filtres et tri', read('admin.js').includes('admin-item-details video-admin-details') && read('admin.js').includes('buildAdminFolderBreadcrumbs') && read('admin.js').includes('adminVideoSort') && read('admin.js').includes('adminVideoFilter') && read('style.css').includes('.admin-list-toolbar')]);
 checks.push(['Administration : commandes Monter/Descendre des vidéos visibles hors des paramètres repliés', read('admin.js').includes('if (orderControls) quickHeader.append(orderControls)') && read('admin.js').includes('await saveVideoOrder(reordered)')]);
-checks.push(['Administration : cache actualisé pour la bibliothèque compacte', read('admin.html').includes('admin.js?v=104') && read('admin.html').includes('style.css?v=37')]);
+checks.push(['Administration : cache actualisé pour la bibliothèque compacte', read('admin.html').includes('admin.js?v=105') && read('admin.html').includes('style.css?v=38')]);
 
 checks.push(['Noël : le message Joyeux Noël reste sur l’accueil et disparaît dès qu’un dossier est ouvert', rootHome.includes('christmas-greeting') && rootHome.includes("const isCategoryView = new URLSearchParams(window.location.search).has('category')") && home.includes('christmas-greeting') && home.includes("const isCategoryView = new URLSearchParams(window.location.search).has('category')") && read('style.css').includes('.category-view .christmas-greeting{display:none!important}') && read('style.css') === readFileSync('public/style.css', 'utf8') && !announcementViewer.includes('christmas-greeting')]);
 
@@ -329,6 +329,15 @@ checks.push(['Noël : thème classique du 1er au 24, salutation spéciale du 25 
 
 checks.push(['Sous-titres : le lecteur garde le libellé intégré non interactif, active le bouton seulement avec VTT et masque le faux état désactivé sans piste', read('watch.js').includes('else if (subtitleTrack)') && read('watch.js').includes('wrap.replaceChildren(media);') && read('watch.js').includes('Français intégrés') && !read('watch.js').includes('Aucun fichier de sous-titres français n’est encore associé') && read('watch.html').includes('watch.js?v=37')]);
 checks.push(['Administration : les modes distinguent absence de piste, fichier OCR/SRT/VTT et sous-titres intégrés', read('admin.html').includes('option value="none"') && read('admin.html').includes('notamment après OCR') && read('admin.js').includes('const effectiveSubtitleVtt') && read('admin.js').includes('subtitle_language: subtitleLabel ? "fr" : null')]);
+
+checks.push(['Import groupé DeepStorage : chaque vidéo exige sa couverture indépendante ImageKit ou Cloudinary, téléverse la couverture avant insertion et conserve les échecs dans la file',
+  read('admin.js').includes('deepstorage-bulk-cover-file') &&
+  read('admin.js').includes('Choisis et recadre une couverture pour chaque vidéo') &&
+  read('admin.js').includes('thumbnail_url: item.cover.url') &&
+  read('admin.js').includes('thumbnail_provider: item.cover.provider') &&
+  read('admin.js').includes('Cette vidéo reste dans la sélection') &&
+  read('admin.html').includes('sa propre couverture (ImageKit ou Cloudinary)') &&
+  read('style.css').includes('.deepstorage-bulk-cover-preview')]);
 
 let failed = false;
 for (const [label, passed] of checks) {
