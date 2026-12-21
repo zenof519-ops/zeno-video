@@ -214,6 +214,7 @@ async function cropSelectedCover(input,file,caption) {
       if(queuedFile){
         if(queuedFile.coverPreviewUrl)URL.revokeObjectURL(queuedFile.coverPreviewUrl);
         queuedFile.coverFile=cropped;
+        queuedFile.uploadedCover=null;
         queuedFile.coverPreviewUrl=URL.createObjectURL(cropped);
         queuedFile.error="";
         showMessage(deepStorageBulkStatusElement,"Couverture recadrée pour « "+queuedFile.title+" ».");
@@ -874,6 +875,7 @@ function renderDeepStorageBulkQueue() {
     providerInput.disabled = deepStorageBulkPublishing;
     providerInput.addEventListener("change", () => {
       file.coverProvider = providerInput.value;
+      file.uploadedCover = null;
       file.error = "";
     });
     providerLabel.append(providerInput);
@@ -992,17 +994,21 @@ async function publishSelectedDeepStorageFiles() {
       const file = item.file;
       try {
         showMessage(deepStorageBulkStatusElement, "Envoi de la couverture de « " + file.title + " » vers " + (file.coverProvider === "cloudinary" ? "Cloudinary" : "ImageKit") + "…");
-        const uploaded = file.coverProvider === "cloudinary"
-          ? await uploadToCloudinary(file.coverFile, "image", deepStorageBulkStatusElement)
-          : await uploadToImageKit(file.coverFile, deepStorageBulkStatusElement);
-        const thumbnailUrl = uploaded.url || uploaded.secure_url;
-        if (!thumbnailUrl) throw new Error("L'hébergeur n'a pas renvoyé l'URL de la couverture.");
-        item.cover = {
-          url: thumbnailUrl,
-          provider: file.coverProvider || "imagekit",
-          cloudinaryPublicId: uploaded.public_id || null,
-          imageKitFileId: uploaded.fileId || null
-        };
+        const selectedProvider = file.coverProvider || "imagekit";
+        if (!file.uploadedCover || file.uploadedCover.provider !== selectedProvider) {
+          const uploaded = selectedProvider === "cloudinary"
+            ? await uploadToCloudinary(file.coverFile, "image", deepStorageBulkStatusElement)
+            : await uploadToImageKit(file.coverFile, deepStorageBulkStatusElement);
+          const thumbnailUrl = uploaded.url || uploaded.secure_url;
+          if (!thumbnailUrl) throw new Error("L'hébergeur n'a pas renvoyé l'URL de la couverture.");
+          file.uploadedCover = {
+            url: thumbnailUrl,
+            provider: selectedProvider,
+            cloudinaryPublicId: uploaded.public_id || null,
+            imageKitFileId: uploaded.fileId || null
+          };
+        }
+        item.cover = file.uploadedCover;
         file.error = "";
         readyItems.push(item);
       } catch (coverError) {
