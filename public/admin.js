@@ -968,7 +968,12 @@ async function publishSelectedDeepStorageFiles() {
       }
       insertedCount = rows.length;
     }
-    for (const file of [...newItems.map((item) => item.file), ...skippedItems]) selectedDeepStorageFiles.delete(String(file.id));
+    const completedFiles = [...newItems.map((item) => item.file), ...skippedItems];
+    for (const file of completedFiles) selectedDeepStorageFiles.delete(String(file.id));
+    const completedIds = new Set(completedFiles.map((file) => String(file.id)));
+    for (const checkbox of deepStorageFilesList.querySelectorAll("[data-deepstorage-file-id]")) {
+      if (completedIds.has(checkbox.dataset.deepstorageFileId)) checkbox.checked = false;
+    }
     renderDeepStorageBulkQueue();
     await loadAdminVideos();
     const failedCount = queuedFiles.length - successfulFiles.length;
