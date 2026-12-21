@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Administration — Zeno Video</title>
-  <link rel="stylesheet" href="style.css?v=36">
+  <link rel="stylesheet" href="style.css?v=37">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mux/upchunk@3" defer></script>
-  <script src="admin.js?v=103" defer></script>
+  <script src="admin.js?v=104" defer></script>
   <script src="announcement-admin.js?v=16" defer></script>
   <script src="admin-navigation.js?v=6" defer></script>
   <script src="zeno-enhancements.js?v=4" defer></script>
@@ -492,6 +492,19 @@
               </div>
               <p id="deepstorage-browser-status" class="admin-message" aria-live="polite"></p>
               <div id="deepstorage-files-list" class="deepstorage-files-list"></div>
+              <section class="deepstorage-bulk-panel" aria-label="Publication groupée">
+                <div class="deepstorage-bulk-heading">
+                  <h4>Importer plusieurs vidéos en une fois</h4>
+                  <strong id="deepstorage-bulk-count">0 vidéo(s) sélectionnée(s)</strong>
+                </div>
+                <p class="cover-help">Coche plusieurs vidéos, même dans des dossiers DeepStorage différents. Pour chacune, indique son nom et son dossier Zeno, puis publie toute la sélection en une seule opération. Aucun fichier vidéo n'est téléchargé sur ton appareil ni renvoyé vers DeepStorage.</p>
+                <div id="deepstorage-bulk-queue" class="deepstorage-bulk-queue"></div>
+                <div class="admin-actions">
+                  <button type="button" id="deepstorage-bulk-publish" disabled>Publier les vidéos sélectionnées</button>
+                  <button type="button" id="deepstorage-bulk-clear" class="alt" disabled>Vider la sélection</button>
+                </div>
+                <p id="deepstorage-bulk-status" class="admin-message" aria-live="polite"></p>
+              </section>
               <p id="deepstorage-selected" class="admin-message success" aria-live="polite"></p>
             </div>
             <p class="cover-help">La clé API reste protégée dans Supabase. La sélection d'un fichier déjà stocké ne déclenche aucun nouvel envoi.</p>
