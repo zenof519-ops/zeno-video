@@ -1040,8 +1040,8 @@ async function publishSelectedDeepStorageFiles() {
         thumbnail_imagekit_file_id: item.cover.imageKitFileId,
         format: String(file.name).split(".").pop()?.toLowerCase() || null,
         subtitle_vtt: null,
-        subtitle_language: null,
-        subtitle_label: null,
+        subtitle_language: "fr",
+        subtitle_label: "Français",
         is_published: true,
         sort_order: sortOrder
       };
