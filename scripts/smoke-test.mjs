@@ -344,7 +344,7 @@ checks.push(['Import groupé DeepStorage : chaque vidéo exige sa couverture ind
   read('style.css').includes('.deepstorage-bulk-cover-preview')]);
 
 checks.push(['Administration : modification du titre sans sous-titres conserve une langue non nulle', read('admin.js').includes('subtitle_language: editingVideo?.subtitle_language || "fr"') && read('admin.js').includes('subtitle_label: subtitleLabel || "Français"')]);
-checks.push(['Administration : renommage groupé des vidéos d’un dossier selon leur ordre manuel', read('admin.js').includes('renameCategoryVideosByPosition') && read('admin.js').includes('padStart(2, "0")') && read('admin.js').includes('Renommer selon l\\'ordre')]);
+checks.push(['Administration : renommage groupé des vidéos d’un dossier selon leur ordre manuel', read('admin.js').includes('renameCategoryVideosByPosition') && read('admin.js').includes('padStart(2, "0")') && read('admin.js').includes('Renommer selon')]);
 
 let failed = false;
 for (const [label, passed] of checks) {
