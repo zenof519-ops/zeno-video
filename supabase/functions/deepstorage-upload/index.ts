@@ -291,7 +291,7 @@ Deno.serve(async (req: Request) => {
       const link = String(item?.link || "").trim();
       if (!/^[A-Za-z0-9_-]{8,128}$/.test(fileId) || seenIds.has(fileId)) return json({ error: "Un identifiant de fichier DeepStorage est invalide ou présent plusieurs fois.", code: "invalid_file_id" }, 400);
       if (!sourcePath.startsWith("/") || sourcePath.includes("..")) return json({ error: "Le dossier source d'une vidéo est invalide.", code: "invalid_path" }, 400);
-      let parsedLink;
+      let parsedLink: URL;
       try {
         parsedLink = new URL(link);
         if (parsedLink.protocol !== "https:" || parsedLink.hostname !== "share.deepstorage.dev") throw new Error();
