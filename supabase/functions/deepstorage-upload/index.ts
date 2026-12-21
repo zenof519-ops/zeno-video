@@ -274,6 +274,71 @@ Deno.serve(async (req: Request) => {
     });
   }
 
+
+  if (operation === "publish-batch") {
+    const account = await deepStorageAccount();
+    if (!account.available) return json({ error: account.message, code: account.code }, account.status);
+    const scopes = Array.isArray(account.data?.key?.scopes) ? account.data.key.scopes : [];
+    if (!scopes.includes("write")) return json({ error: "La clé API DeepStorage doit disposer du droit « write » pour publier plusieurs vidéos.", code: "write_scope_missing" }, 403);
+    if (!Array.isArray(payload.files) || payload.files.length < 1 || payload.files.length > 500) {
+      return json({ error: "Sélection invalide : choisis entre 1 et 500 vidéos.", code: "invalid_batch" }, 400);
+    }
+    const files = [];
+    const seenIds = new Set();
+    for (const item of payload.files) {
+      const fileId = String(item?.file_id || "").trim();
+      const sourcePath = String(item?.path || "/").trim();
+      const link = String(item?.link || "").trim();
+      if (!/^[A-Za-z0-9_-]{8,128}$/.test(fileId) || seenIds.has(fileId)) return json({ error: "Un identifiant de fichier DeepStorage est invalide ou présent plusieurs fois.", code: "invalid_file_id" }, 400);
+      if (!sourcePath.startsWith("/") || sourcePath.includes("..")) return json({ error: "Le dossier source d'une vidéo est invalide.", code: "invalid_path" }, 400);
+      let parsedLink: URL;
+      try {
+        parsedLink = new URL(link);
+        if (parsedLink.protocol !== "https:" || parsedLink.hostname !== "share.deepstorage.dev") throw new Error();
+      } catch {
+        return json({ error: "Un lien public de lecture DeepStorage est invalide.", code: "invalid_share_link" }, 400);
+      }
+      seenIds.add(fileId);
+      files.push({ file_id: fileId, path: sourcePath, link: parsedLink.toString() });
+    }
+    const privateFiles = files.filter((file) => !file.path.toLowerCase().startsWith("/shareable folder/"));
+    let copyResults = new Map();
+    if (privateFiles.length) {
+      const copied = await upstreamJson("https://deepstorage.dev/api/v1/batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "copy", dest: "/Shareable Folder/", items: privateFiles.map((file) => ({ id: file.file_id })) })
+      });
+      if (!copied.ok) return json(copied.data, copied.status);
+      if (!Array.isArray(copied.data?.results)) return json({ error: "DeepStorage n'a pas renvoyé le résultat de la copie groupée.", code: "invalid_batch_response" }, 502);
+      copyResults = new Map(copied.data.results.map((item) => [String(item.id || ""), item]));
+    }
+    const failedCopies = privateFiles.filter((file) => copyResults.get(file.file_id)?.ok !== true);
+    const alreadyShareableLinks = new Set();
+    if (failedCopies.length) {
+      let offset = 0;
+      for (let page = 0; page < 20; page++) {
+        const query = new URLSearchParams({ path: "/Shareable Folder/", offset: String(offset) });
+        const listed = await upstreamJson("https://deepstorage.dev/api/v1/files?" + query.toString(), { method: "GET" });
+        if (!listed.ok) break;
+        for (const item of (Array.isArray(listed.data?.files) ? listed.data.files : [])) if (item.link) alreadyShareableLinks.add(String(item.link));
+        if (!listed.data?.has_more) break;
+        const nextOffset = Number(listed.data.next_offset);
+        if (!Number.isSafeInteger(nextOffset) || nextOffset <= offset) break;
+        offset = nextOffset;
+      }
+    }
+    const results = files.map((file) => {
+      const alreadyPublic = file.path.toLowerCase().startsWith("/shareable folder/");
+      const copy = copyResults.get(file.file_id);
+      const sameFileAlreadyPublic = !alreadyPublic && copy?.ok !== true && alreadyShareableLinks.has(file.link);
+      const published = alreadyPublic || copy?.ok === true || sameFileAlreadyPublic;
+      return { file_id: file.file_id, published, already_public: alreadyPublic || sameFileAlreadyPublic, link: file.link,
+        error: published ? null : (copy?.error || "DeepStorage n'a pas pu copier ce fichier dans Shareable Folder. Vérifie le nom du fichier ou réessaie.") };
+    });
+    return json({ published: results.filter((item) => item.published).length, failed: results.filter((item) => !item.published).length, results });
+  }
+
   if (operation === "start") {
     const account = await deepStorageAccount();
     if (!account.available) {

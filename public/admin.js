@@ -87,6 +87,11 @@ const deepStorageCurrentPathElement = document.getElementById("deepstorage-curre
 const deepStorageBrowserStatus = document.getElementById("deepstorage-browser-status");
 const deepStorageFilesList = document.getElementById("deepstorage-files-list");
 const deepStorageSelectedLabel = document.getElementById("deepstorage-selected");
+const deepStorageBulkQueueElement = document.getElementById("deepstorage-bulk-queue");
+const deepStorageBulkCountElement = document.getElementById("deepstorage-bulk-count");
+const deepStorageBulkPublishButton = document.getElementById("deepstorage-bulk-publish");
+const deepStorageBulkClearButton = document.getElementById("deepstorage-bulk-clear");
+const deepStorageBulkStatusElement = document.getElementById("deepstorage-bulk-status");
 const muxFields = document.getElementById("mux-fields");
 const muxFileInput = document.getElementById("mux-file");
 const muxStatusElement = document.getElementById("mux-status");
@@ -104,6 +109,8 @@ let editingVideo = null;
 let deepStorageStatus = { checked: false, available: false, message: "Vérification de l'accès API DeepStorage…" };
 let deepStorageCurrentPath = "/";
 let selectedDeepStorageFile = null;
+let selectedDeepStorageFiles = new Map();
+let deepStorageBulkPublishing = false;
 let r2Status = { available: false, message: "Service R2 en attente de configuration." };
 let videoFormat = "mp4";
 let currentThumbnailUrl = null;
@@ -765,6 +772,7 @@ async function checkDeepStorageAvailability(force = false) {
     };
   }
   showDeepStorageStatus();
+  renderDeepStorageBulkQueue();
   if (providerSelect.value === "deepstorage") {
     deepStorageFileInput.disabled = !deepStorageStatus.available;
     deepStorageRefreshButton.disabled = !deepStorageStatus.available;
@@ -790,6 +798,197 @@ function formatDeepStorageSize(bytes) {
   if (size < 1024 * 1024 * 1024) return (size / (1024 * 1024)).toFixed(1) + " Mo";
   return (size / (1024 * 1024 * 1024)).toFixed(2) + " Go";
 }
+
+function renderDeepStorageBulkQueue() {
+  if (!deepStorageBulkQueueElement) return;
+  deepStorageBulkQueueElement.replaceChildren();
+  const files = Array.from(selectedDeepStorageFiles.values());
+  if (deepStorageBulkCountElement) deepStorageBulkCountElement.textContent = files.length + " vidéo(s) sélectionnée(s)";
+  if (deepStorageBulkPublishButton) deepStorageBulkPublishButton.disabled = !files.length || deepStorageBulkPublishing || !deepStorageStatus.available;
+  if (deepStorageBulkClearButton) deepStorageBulkClearButton.disabled = !files.length || deepStorageBulkPublishing;
+  if (!files.length) {
+    const empty = document.createElement("p");
+    empty.className = "cover-help";
+    empty.textContent = "Aucune vidéo sélectionnée pour le moment.";
+    deepStorageBulkQueueElement.append(empty);
+    return;
+  }
+  for (const file of files) {
+    const row = document.createElement("article");
+    row.className = "deepstorage-bulk-row";
+    const meta = document.createElement("div");
+    meta.className = "deepstorage-bulk-meta";
+    const originalName = document.createElement("strong");
+    originalName.textContent = file.name;
+    const details = document.createElement("span");
+    details.textContent = formatDeepStorageSize(file.size) + " · " + file.path;
+    meta.append(originalName, details);
+    const fields = document.createElement("div");
+    fields.className = "deepstorage-bulk-fields";
+    const titleLabel = document.createElement("label");
+    titleLabel.textContent = "Nom de la vidéo";
+    const titleInput = document.createElement("input");
+    titleInput.type = "text";
+    titleInput.maxLength = 200;
+    titleInput.required = true;
+    titleInput.value = file.title || file.name.replace(/\.[^.]+$/, "");
+    titleInput.addEventListener("input", () => { file.title = titleInput.value; file.error = ""; });
+    titleLabel.append(titleInput);
+    const categoryLabel = document.createElement("label");
+    categoryLabel.textContent = "Dossier Zeno";
+    const categoryInput = categorySelect.cloneNode(true);
+    categoryInput.removeAttribute("id");
+    categoryInput.removeAttribute("name");
+    categoryInput.value = file.categoryId || "";
+    categoryInput.addEventListener("change", () => { file.categoryId = categoryInput.value || null; });
+    categoryLabel.append(categoryInput);
+    fields.append(titleLabel, categoryLabel);
+    row.append(meta, fields);
+    if (file.error) {
+      const error = document.createElement("p");
+      error.className = "admin-message error";
+      error.textContent = file.error;
+      row.append(error);
+    }
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.className = "alt";
+    removeButton.textContent = "Retirer";
+    removeButton.disabled = deepStorageBulkPublishing;
+    removeButton.addEventListener("click", () => {
+      selectedDeepStorageFiles.delete(String(file.id));
+      for (const checkbox of deepStorageFilesList.querySelectorAll("[data-deepstorage-file-id]")) {
+        if (checkbox.dataset.deepstorageFileId === String(file.id)) checkbox.checked = false;
+      }
+      renderDeepStorageBulkQueue();
+    });
+    row.append(removeButton);
+    deepStorageBulkQueueElement.append(row);
+  }
+}
+
+async function publishSelectedDeepStorageFiles() {
+  const queuedFiles = Array.from(selectedDeepStorageFiles.values());
+  if (!queuedFiles.length || deepStorageBulkPublishing) return;
+  if (queuedFiles.some((file) => !String(file.title || "").trim())) {
+    showMessage(deepStorageBulkStatusElement, "Indique un nom pour chaque vidéo avant de publier.");
+    return;
+  }
+  if (!deepStorageStatus.available) {
+    showMessage(deepStorageBulkStatusElement, "L'accès à DeepStorage n'est pas disponible.");
+    return;
+  }
+  deepStorageBulkPublishing = true;
+  renderDeepStorageBulkQueue();
+  let insertedCount = 0;
+  let skippedCount = 0;
+  try {
+    showMessage(deepStorageBulkStatusElement, "Publication groupée dans DeepStorage… Les fichiers restent dans leur dossier d'origine.");
+    const publication = await invokeDeepStorage({
+      action: "publish-batch",
+      files: queuedFiles.map((file) => ({ file_id: file.id, path: file.path, link: file.link }))
+    });
+    const results = Array.isArray(publication.results) ? publication.results : [];
+    const resultsById = new Map(results.map((item) => [String(item.file_id), item]));
+    const successfulFiles = [];
+    for (const file of queuedFiles) {
+      const result = resultsById.get(String(file.id));
+      if (result?.published && result.link) {
+        file.error = "";
+        successfulFiles.push({ file, link: result.link });
+      } else {
+        file.error = result?.error || "La publication de cette vidéo n'a pas été confirmée.";
+      }
+    }
+    if (!successfulFiles.length) {
+      renderDeepStorageBulkQueue();
+      showMessage(deepStorageBulkStatusElement, queuedFiles.find((file) => file.error)?.error || "Aucune vidéo n'a pu être publiée.");
+      return;
+    }
+    const links = Array.from(new Set(successfulFiles.map((item) => item.link)));
+    const existingQuery = await db.from("videos").select("playback_url").in("playback_url", links);
+    if (existingQuery.error) throw new Error("Impossible de vérifier les vidéos déjà présentes dans la bibliothèque : " + existingQuery.error.message);
+    const existingLinks = new Set((existingQuery.data || []).map((item) => item.playback_url));
+    const seenLinks = new Set();
+    const newItems = [];
+    const skippedItems = [];
+    for (const item of successfulFiles) {
+      if (existingLinks.has(item.link) || seenLinks.has(item.link)) {
+        skippedItems.push(item.file);
+        skippedCount++;
+      } else {
+        seenLinks.add(item.link);
+        newItems.push(item);
+      }
+    }
+    const categoryCounts = new Map();
+    for (const item of newItems) {
+      const key = item.file.categoryId || "__root__";
+      categoryCounts.set(key, (categoryCounts.get(key) || 0) + 1);
+    }
+    const categoryPositions = new Map();
+    const categoryBases = new Map();
+    const rows = newItems.map((item) => {
+      const file = item.file;
+      const categoryId = file.categoryId || null;
+      const key = categoryId || "__root__";
+      if (!categoryBases.has(key)) categoryBases.set(key, getNextVideoSortOrder(categoryId));
+      const position = categoryPositions.get(key) || 0;
+      categoryPositions.set(key, position + 1);
+      const sortOrder = categoryBases.get(key) - (categoryCounts.get(key) - 1 - position) * 10;
+      return {
+        title: String(file.title).trim(),
+        description: "",
+        provider: "deepstorage",
+        announcement_id: null,
+        category_id: categoryId,
+        cloudinary_public_id: null,
+        playback_url: item.link,
+        download_url: item.link,
+        thumbnail_url: null,
+        thumbnail_provider: null,
+        thumbnail_cloudinary_public_id: null,
+        thumbnail_imagekit_file_id: null,
+        format: String(file.name).split(".").pop()?.toLowerCase() || null,
+        subtitle_vtt: null,
+        subtitle_language: null,
+        subtitle_label: null,
+        is_published: true,
+        sort_order: sortOrder
+      };
+    });
+    if (rows.length) {
+      const insertion = await db.from("videos").insert(rows);
+      if (insertion.error) {
+        const verify = await db.from("videos").select("playback_url").in("playback_url", rows.map((row) => row.playback_url));
+        const savedLinks = new Set((verify.data || []).map((item) => item.playback_url));
+        if (verify.error || rows.some((row) => !savedLinks.has(row.playback_url))) {
+          throw new Error("Supabase n'a pas confirmé l'enregistrement groupé : " + insertion.error.message);
+        }
+      }
+      insertedCount = rows.length;
+    }
+    const completedFiles = [...newItems.map((item) => item.file), ...skippedItems];
+    for (const file of completedFiles) selectedDeepStorageFiles.delete(String(file.id));
+    const completedIds = new Set(completedFiles.map((file) => String(file.id)));
+    for (const checkbox of deepStorageFilesList.querySelectorAll("[data-deepstorage-file-id]")) {
+      if (completedIds.has(checkbox.dataset.deepstorageFileId)) checkbox.checked = false;
+    }
+    renderDeepStorageBulkQueue();
+    await loadAdminVideos();
+    const failedCount = queuedFiles.length - successfulFiles.length;
+    let message = "✓ " + insertedCount + " vidéo(s) ajoutée(s) à la bibliothèque.";
+    if (skippedCount) message += " " + skippedCount + " déjà présente(s), ignorée(s).";
+    if (failedCount) message += " " + failedCount + " en échec : elles restent dans la sélection pour réessayer.";
+    showMessage(deepStorageBulkStatusElement, message);
+  } catch (error) {
+    showMessage(deepStorageBulkStatusElement, "Erreur pendant l'import groupé : " + error.message);
+  } finally {
+    deepStorageBulkPublishing = false;
+    renderDeepStorageBulkQueue();
+  }
+}
+
 async function loadDeepStorageFiles(path = deepStorageCurrentPath, offset = 0, append = false) {
   if (!deepStorageStatus.available) {
     showMessage(deepStorageBrowserStatus, "L'accès à DeepStorage n'est pas disponible.");
@@ -833,6 +1032,36 @@ async function loadDeepStorageFiles(path = deepStorageCurrentPath, offset = 0, a
       const details = document.createElement("span");
       details.textContent = formatDeepStorageSize(file.size);
       card.append(name, details);
+      const bulkLabel = document.createElement("label");
+      bulkLabel.className = "deepstorage-bulk-toggle";
+      const bulkCheckbox = document.createElement("input");
+      bulkCheckbox.type = "checkbox";
+      bulkCheckbox.dataset.deepstorageFileId = String(file.id || file.file_id || "");
+      bulkCheckbox.checked = selectedDeepStorageFiles.has(String(file.id || file.file_id || ""));
+      bulkCheckbox.disabled = !isSupportedDeepStorageVideo(fileName) || !fileUrl || !(file.id || file.file_id);
+      bulkCheckbox.addEventListener("change", () => {
+        const fileId = String(file.id || file.file_id || "");
+        if (bulkCheckbox.checked) {
+          let directUrl;
+          try {
+            directUrl = new URL(fileUrl);
+            if (directUrl.protocol !== "https:" || directUrl.hostname !== "share.deepstorage.dev") throw new Error();
+          } catch {
+            bulkCheckbox.checked = false;
+            showMessage(deepStorageBulkStatusElement, "Le lien de cette vidéo n'est pas un lien DeepStorage valide.");
+            return;
+          }
+          selectedDeepStorageFiles.set(fileId, {
+            id: fileId, name: fileName, size: file.size, link: directUrl.toString(), path,
+            title: fileName.replace(/\.[^.]+$/, ""), categoryId: null, error: ""
+          });
+        } else {
+          selectedDeepStorageFiles.delete(fileId);
+        }
+        renderDeepStorageBulkQueue();
+      });
+      bulkLabel.append(bulkCheckbox, document.createTextNode(" Ajouter à la sélection"));
+
       const selectButton = document.createElement("button");
       selectButton.type = "button";
       selectButton.textContent = isSupportedDeepStorageVideo(fileName) ? "Sélectionner cette vidéo" : "Format non pris en charge";
@@ -853,9 +1082,10 @@ async function loadDeepStorageFiles(path = deepStorageCurrentPath, offset = 0, a
         deepStorageSelectedLabel.textContent = "✓ Vidéo sélectionnée : " + fileName + " · " + formatDeepStorageSize(file.size) + " · aucun nouvel envoi du fichier.";
         showMessage(videoMessage, "Vidéo sélectionnée depuis DeepStorage. Ajoute une description ou une couverture si tu le souhaites, puis enregistre.");
       });
-      card.append(selectButton);
+      card.append(bulkLabel, selectButton);
       deepStorageFilesList.append(card);
     }
+    renderDeepStorageBulkQueue();
     if (!append && !files.length && !folders.length) {
       showMessage(deepStorageBrowserStatus, "Aucun fichier dans ce dossier.");
     } else {
@@ -881,6 +1111,14 @@ async function loadDeepStorageFiles(path = deepStorageCurrentPath, offset = 0, a
 }
 deepStorageRefreshButton.addEventListener("click", () => loadDeepStorageFiles(deepStorageCurrentPath, 0, false));
 deepStorageUpButton.addEventListener("click", () => loadDeepStorageFiles(deepStorageParentPath(deepStorageCurrentPath), 0, false));
+deepStorageBulkPublishButton.addEventListener("click", publishSelectedDeepStorageFiles);
+deepStorageBulkClearButton.addEventListener("click", () => {
+  if (deepStorageBulkPublishing) return;
+  selectedDeepStorageFiles.clear();
+  for (const checkbox of deepStorageFilesList.querySelectorAll("[data-deepstorage-file-id]")) checkbox.checked = false;
+  renderDeepStorageBulkQueue();
+  showMessage(deepStorageBulkStatusElement, "Sélection vidée.");
+});
 deepStorageFileInput.addEventListener("change", () => {
   if (deepStorageFileInput.files.length) {
     selectedDeepStorageFile = null;
@@ -1463,6 +1701,7 @@ function resetVideoForm() {
   deepStorageFilesList.replaceChildren();
   deepStorageBrowserStatus.textContent = "";
   deepStorageSelectedLabel.textContent = "";
+  renderDeepStorageBulkQueue();
   muxFileInput.value = "";
   r2FileInput.value = "";
   bunnyVideoIdInput.value = "";
