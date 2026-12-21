@@ -3134,11 +3134,11 @@ async function renameCategoryVideosByPosition(category, button) {
       }
       renamed++;
     }
+    await loadAdminVideos();
     showMessage(videoMessage, "✓ " + renamed + " titre(s) renommé(s) selon l'ordre du dossier.");
-    await loadAdminVideos();
   } catch (error) {
-    showMessage(videoMessage, "Renommage incomplet : " + error.message);
     await loadAdminVideos();
+    showMessage(videoMessage, "Renommage incomplet : " + error.message);
   } finally {
     button.disabled = false;
   }
