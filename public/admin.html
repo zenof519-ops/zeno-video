@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="style.css?v=36">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mux/upchunk@3" defer></script>
-  <script src="admin.js?v=102" defer></script>
+  <script src="admin.js?v=103" defer></script>
   <script src="announcement-admin.js?v=16" defer></script>
   <script src="admin-navigation.js?v=6" defer></script>
   <script src="zeno-enhancements.js?v=4" defer></script>
@@ -466,11 +466,12 @@
           <div class="subtitle-upload-field">
             <label for="subtitle-display-mode">Type de sous-titres
               <select id="subtitle-display-mode">
-                <option value="external">Fichier SRT/VTT activable</option>
+                <option value="none">Aucun fichier de sous-titres</option>
+                <option value="external">Fichier SRT/VTT activable (notamment après OCR)</option>
                 <option value="integrated">Déjà intégrés à l’image (non désactivables)</option>
               </select>
             </label>
-            <p class="cover-help">Choisis « intégrés » uniquement si les sous-titres français sont déjà visibles dans l’image de la vidéo. Pour un fichier SRT/VTT séparé, garde le premier choix.</p>
+            <p class="cover-help">Choisis « intégrés » si les sous-titres sont déjà visibles dans l’image. Pour une piste SRT/VTT créée séparément, notamment par OCR, joins le fichier : le bouton CC sera activable. Choisis « aucun » si la vidéo ne contient pas de sous-titres.</p>
           </div>
           <div id="deepstorage-fields" class="admin-hidden">
             <div class="deepstorage-upload-choice">
