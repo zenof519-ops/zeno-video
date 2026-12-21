@@ -556,6 +556,7 @@ async function loadVideo() {
         // Aucun sous-titre externe ni intégré déclaré : ne pas afficher
         // un faux sélecteur « Désactivés ».
         wrap.replaceChildren(media);
+      }
       media.addEventListener("emptied", () => { if (subtitleUrl) URL.revokeObjectURL(subtitleUrl); }, { once: true });
       downloadButton.href = video.download_url || video.playback_url;
       downloadButton.hidden = false;
