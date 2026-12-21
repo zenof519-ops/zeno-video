@@ -3099,6 +3099,7 @@ async function saveVideoCategory(video, select, button) {
   await loadAdminVideos();
 }
 
+// Les titres sont numérotés selon sort_order, indépendamment du filtre d'affichage actif.
 async function renameCategoryVideosByPosition(category, button) {
   const orderedVideos = adminVideosCache
     .filter(video => video.category_id === category.id)
