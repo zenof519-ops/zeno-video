@@ -1434,7 +1434,7 @@ announcementSelect.addEventListener("change", () => {
 function resetVideoForm() {
   videoForm.reset();
   if (subtitleFileInput) subtitleFileInput.value = "";
-  if (subtitleDisplayModeSelect) subtitleDisplayModeSelect.value = "external";
+  if (subtitleDisplayModeSelect) subtitleDisplayModeSelect.value = "none";
   editingId = null;
   editingVideo = null;
   videoFormat = "mp4";
@@ -3083,7 +3083,7 @@ async function loadAdminVideos() {
 function editVideo(video) {
   editingId = video.id;
   editingVideo = video;
-  if (subtitleDisplayModeSelect) subtitleDisplayModeSelect.value = video.subtitle_label === "Français intégrés" ? "integrated" : "external";
+  if (subtitleDisplayModeSelect) subtitleDisplayModeSelect.value = video.subtitle_vtt ? "external" : video.subtitle_label === "Français intégrés" ? "integrated" : "none";
   categorySelect.value = video.category_id || "";
   announcementSelect.value = video.announcement_id || "";
   videoFormat = video.format || "mp4";
@@ -4458,8 +4458,9 @@ videoForm.addEventListener("submit", async (event) => {
     }
 
     showMessage(videoMessage, "Enregistrement de la vidéo dans la bibliothèque...");
-    const hasExternalSubtitle = Boolean(subtitleVtt ?? editingVideo?.subtitle_vtt);
-    const subtitleLabel = hasExternalSubtitle || subtitleDisplayModeSelect?.value !== "integrated" ? "Français" : "Français intégrés";
+    const subtitleMode = subtitleFile ? "external" : (subtitleDisplayModeSelect?.value || "none");
+    const effectiveSubtitleVtt = subtitleMode === "external" ? (subtitleVtt ?? editingVideo?.subtitle_vtt ?? null) : null;
+    const subtitleLabel = effectiveSubtitleVtt ? "Français" : subtitleMode === "integrated" ? "Français intégrés" : null;
 
     const videoData = {
       title,
@@ -4475,8 +4476,8 @@ videoForm.addEventListener("submit", async (event) => {
       thumbnail_cloudinary_public_id: thumbnailCloudinaryPublicId,
       thumbnail_imagekit_file_id: thumbnailImageKitFileId,
       format: ["cloudinary", "r2"].includes(provider) ? videoFormat : null,
-      subtitle_vtt: subtitleVtt ?? editingVideo?.subtitle_vtt ?? null,
-      subtitle_language: "fr",
+      subtitle_vtt: effectiveSubtitleVtt,
+      subtitle_language: subtitleLabel ? "fr" : null,
       subtitle_label: subtitleLabel,
       mux_upload_id: provider === "mux" ? (editingVideo?.mux_upload_id || null) : null,
       mux_asset_id: provider === "mux" ? (editingVideo?.mux_asset_id || null) : null,
