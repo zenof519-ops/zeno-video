@@ -526,7 +526,7 @@ async function loadVideo() {
         subtitleLabel.appendChild(subtitleSelect);
         subtitleControls.appendChild(subtitleLabel);
         wrap.replaceChildren(media, subtitleControls);
-      } else {
+      } else if (subtitleTrack) {
         const subtitleControls = document.createElement("div");
         subtitleControls.className = "subtitle-controls";
         subtitleControls.style.cssText = "display:flex;align-items:center;gap:8px;margin:10px 0;color:inherit;";
@@ -539,15 +539,11 @@ async function loadVideo() {
         offOption.value = "off";
         offOption.textContent = "Désactivés";
         subtitleSelect.appendChild(offOption);
-        if (subtitleTrack) {
-          const onOption = document.createElement("option");
-          onOption.value = "fr";
-          onOption.textContent = video.subtitle_label || "Français";
-          subtitleSelect.appendChild(onOption);
-          subtitleSelect.value = "fr";
-        } else {
-          subtitleSelect.disabled = true;
-        }
+        const onOption = document.createElement("option");
+        onOption.value = "fr";
+        onOption.textContent = video.subtitle_label || "Français";
+        subtitleSelect.appendChild(onOption);
+        subtitleSelect.value = "fr";
         subtitleSelect.addEventListener("change", () => {
           if (!media.textTracks) return;
           for (const track of media.textTracks) track.mode = "disabled";
@@ -556,13 +552,10 @@ async function loadVideo() {
         subtitleLabel.appendChild(subtitleSelect);
         subtitleControls.appendChild(subtitleLabel);
         wrap.replaceChildren(media, subtitleControls);
-        if (!subtitleTrack) {
-          const subtitleNote = document.createElement("p");
-          subtitleNote.className = "stats-note";
-          subtitleNote.textContent = "Aucun fichier de sous-titres français n’est encore associé à cet épisode. Ajoute son fichier SRT ou VTT depuis l’administration.";
-          wrap.appendChild(subtitleNote);
-        }
-      }
+      } else {
+        // Aucun sous-titre externe ni intégré déclaré : ne pas afficher
+        // un faux sélecteur « Désactivés ».
+        wrap.replaceChildren(media);
       media.addEventListener("emptied", () => { if (subtitleUrl) URL.revokeObjectURL(subtitleUrl); }, { once: true });
       downloadButton.href = video.download_url || video.playback_url;
       downloadButton.hidden = false;
