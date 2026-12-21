@@ -337,6 +337,8 @@ checks.push(['Import groupé DeepStorage : chaque vidéo exige sa couverture ind
   read('admin.js').includes('thumbnail_provider: item.cover.provider') &&
   read('admin.js').includes('subtitle_language: "fr"') &&
   read('admin.js').includes('subtitle_label: "Français"') &&
+  read('admin.js').includes('file.uploadedCover = null') &&
+  read('admin.js').includes('item.cover = file.uploadedCover') &&
   read('admin.js').includes('Cette vidéo reste dans la sélection') &&
   read('admin.html').includes('sa propre couverture (ImageKit ou Cloudinary)') &&
   read('style.css').includes('.deepstorage-bulk-cover-preview')]);
