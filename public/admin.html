@@ -463,6 +463,15 @@
             </label>
             <p class="cover-help">Ajoute le fichier de sous-titres correspondant exactement à cet épisode. Zeno convertit automatiquement le SRT en WebVTT pour l’afficher avec le bouton CC. Si tu modifies une vidéo sans choisir un nouveau fichier, ses sous-titres existants sont conservés.</p>
           </div>
+          <div class="subtitle-upload-field">
+            <label for="subtitle-display-mode">Type de sous-titres
+              <select id="subtitle-display-mode">
+                <option value="external">Fichier SRT/VTT activable</option>
+                <option value="integrated">Déjà intégrés à l’image (non désactivables)</option>
+              </select>
+            </label>
+            <p class="cover-help">Choisis « intégrés » uniquement si les sous-titres français sont déjà visibles dans l’image de la vidéo. Pour un fichier SRT/VTT séparé, garde le premier choix.</p>
+          </div>
           <div id="deepstorage-fields" class="admin-hidden">
             <div class="deepstorage-upload-choice">
               <h3>Option 1 — Envoyer une nouvelle vidéo</h3>
