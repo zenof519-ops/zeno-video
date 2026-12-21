@@ -208,6 +208,17 @@ async function cropSelectedCover(input,file,caption) {
       coverPreviewCaption.textContent=caption;coverPreview.classList.remove("admin-hidden");
     } else if(input===announcementCoverInput){
       announcementCoverPreview.src=URL.createObjectURL(cropped);announcementCoverPreview.classList.remove("admin-hidden");
+    } else if(input.classList.contains("deepstorage-bulk-cover-file")) {
+      const row=input.closest(".deepstorage-bulk-row");
+      const queuedFile=row ? selectedDeepStorageFiles.get(row.dataset.deepstorageFileId) : null;
+      if(queuedFile){
+        if(queuedFile.coverPreviewUrl)URL.revokeObjectURL(queuedFile.coverPreviewUrl);
+        queuedFile.coverFile=cropped;
+        queuedFile.coverPreviewUrl=URL.createObjectURL(cropped);
+        queuedFile.error="";
+        showMessage(deepStorageBulkStatusElement,"Couverture recadrée pour « "+queuedFile.title+" ».");
+        renderDeepStorageBulkQueue();
+      }
     } else if(input===categoryCoverFileInput) showMessage(categoryMessage,"Couverture recadrée. Elle sera envoyée avec la création du dossier.");
     else showMessage(categoryMessage,"Couverture recadrée. Appuie sur « Enregistrer la couverture » pour l'appliquer.");
   } finally { URL.revokeObjectURL(localUrl); }
@@ -215,12 +226,14 @@ async function cropSelectedCover(input,file,caption) {
 document.addEventListener("change",async event=>{
   const input=event.target;
   if(!(input instanceof HTMLInputElement)||input.type!=="file")return;
-  const isCover=input===coverFileInput||input===categoryCoverFileInput||input===announcementCoverInput||input.classList.contains("category-cover-file");
+  const isCover=input===coverFileInput||input===categoryCoverFileInput||input===announcementCoverInput||input.classList.contains("category-cover-file")||input.classList.contains("deepstorage-bulk-cover-file");
   if(!isCover)return;
   event.preventDefault();event.stopImmediatePropagation();const file=input.files?.[0];if(!file)return;
-  const message=input===announcementCoverInput?announcementMessage:(input===categoryCoverFileInput||input.classList.contains("category-cover-file"))?categoryMessage:videoMessage;
+  const message=input.classList.contains("deepstorage-bulk-cover-file")?deepStorageBulkStatusElement:input===announcementCoverInput?announcementMessage:(input===categoryCoverFileInput||input.classList.contains("category-cover-file"))?categoryMessage:videoMessage;
   if(!["image/jpeg","image/png","image/webp"].includes(file.type)){input.value="";showMessage(message,"Format d'image non accepté. Choisis un fichier PNG, JPG ou WebP.");return;}
-  const provider=input===coverFileInput?coverProviderSelect.value:input===announcementCoverInput?announcementCoverProvider.value:
+  const provider=input.classList.contains("deepstorage-bulk-cover-file")
+    ? input.closest(".deepstorage-bulk-row")?.querySelector(".deepstorage-bulk-cover-provider")?.value||"imagekit"
+    : input===coverFileInput?coverProviderSelect.value:input===announcementCoverInput?announcementCoverProvider.value:
     input===categoryCoverFileInput?categoryCoverProviderSelect.value:input.closest(".category-cover-controls")?.querySelector("select")?.value||"imagekit";
   if(provider==="imagekit"&&file.size>25*1024*1024){input.value="";showMessage(message,"ImageKit Free accepte les images jusqu'à 25 Mo. Choisis une image plus légère ou utilise Cloudinary.");return;}
   await cropSelectedCover(input,file,"Couverture recadrée — aperçu du rendu public");
@@ -816,6 +829,7 @@ function renderDeepStorageBulkQueue() {
   for (const file of files) {
     const row = document.createElement("article");
     row.className = "deepstorage-bulk-row";
+    row.dataset.deepstorageFileId = String(file.id);
     const meta = document.createElement("div");
     meta.className = "deepstorage-bulk-meta";
     const originalName = document.createElement("strong");
@@ -843,6 +857,52 @@ function renderDeepStorageBulkQueue() {
     categoryInput.addEventListener("change", () => { file.categoryId = categoryInput.value || null; });
     categoryLabel.append(categoryInput);
     fields.append(titleLabel, categoryLabel);
+
+    const coverControls = document.createElement("div");
+    coverControls.className = "deepstorage-bulk-cover-controls";
+    const providerLabel = document.createElement("label");
+    providerLabel.textContent = "Hébergeur de la couverture";
+    const providerInput = document.createElement("select");
+    providerInput.className = "deepstorage-bulk-cover-provider";
+    for (const [value,label] of [["imagekit","ImageKit"],["cloudinary","Cloudinary"]]) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      providerInput.append(option);
+    }
+    providerInput.value = file.coverProvider || "imagekit";
+    providerInput.disabled = deepStorageBulkPublishing;
+    providerInput.addEventListener("change", () => {
+      file.coverProvider = providerInput.value;
+      file.error = "";
+    });
+    providerLabel.append(providerInput);
+    const coverLabel = document.createElement("label");
+    coverLabel.textContent = file.coverFile ? "Remplacer la couverture" : "Choisir la couverture de cette vidéo";
+    const coverInput = document.createElement("input");
+    coverInput.type = "file";
+    coverInput.accept = "image/jpeg,image/png,image/webp";
+    coverInput.className = "deepstorage-bulk-cover-file";
+    coverInput.disabled = deepStorageBulkPublishing;
+    coverLabel.append(coverInput);
+    coverControls.append(providerLabel, coverLabel);
+    if (file.coverPreviewUrl) {
+      const preview = document.createElement("div");
+      preview.className = "deepstorage-bulk-cover-preview";
+      const image = document.createElement("img");
+      image.src = file.coverPreviewUrl;
+      image.alt = "Aperçu de la couverture de " + file.title;
+      const caption = document.createElement("span");
+      caption.textContent = "Couverture propre à cette vidéo · recadrée";
+      preview.append(image, caption);
+      coverControls.append(preview);
+    } else {
+      const hint = document.createElement("p");
+      hint.className = "cover-help";
+      hint.textContent = "Une image différente est requise pour chaque vidéo. PNG, JPG ou WebP.";
+      coverControls.append(hint);
+    }
+    fields.append(coverControls);
     row.append(meta, fields);
     if (file.error) {
       const error = document.createElement("p");
@@ -856,6 +916,7 @@ function renderDeepStorageBulkQueue() {
     removeButton.textContent = "Retirer";
     removeButton.disabled = deepStorageBulkPublishing;
     removeButton.addEventListener("click", () => {
+      if(file.coverPreviewUrl)URL.revokeObjectURL(file.coverPreviewUrl);
       selectedDeepStorageFiles.delete(String(file.id));
       for (const checkbox of deepStorageFilesList.querySelectorAll("[data-deepstorage-file-id]")) {
         if (checkbox.dataset.deepstorageFileId === String(file.id)) checkbox.checked = false;
@@ -874,6 +935,10 @@ async function publishSelectedDeepStorageFiles() {
     showMessage(deepStorageBulkStatusElement, "Indique un nom pour chaque vidéo avant de publier.");
     return;
   }
+  if (queuedFiles.some((file) => !file.coverFile)) {
+    showMessage(deepStorageBulkStatusElement, "Choisis et recadre une couverture pour chaque vidéo avant de publier.");
+    return;
+  }
   if (!deepStorageStatus.available) {
     showMessage(deepStorageBulkStatusElement, "L'accès à DeepStorage n'est pas disponible.");
     return;
@@ -883,7 +948,7 @@ async function publishSelectedDeepStorageFiles() {
   let insertedCount = 0;
   let skippedCount = 0;
   try {
-    showMessage(deepStorageBulkStatusElement, "Publication groupée dans DeepStorage… Les fichiers restent dans leur dossier d'origine.");
+    showMessage(deepStorageBulkStatusElement, "Préparation des vidéos dans DeepStorage… Les fichiers restent dans leurs dossiers d'origine.");
     const publication = await invokeDeepStorage({
       action: "publish-batch",
       files: queuedFiles.map((file) => ({ file_id: file.id, path: file.path, link: file.link }))
@@ -921,14 +986,38 @@ async function publishSelectedDeepStorageFiles() {
         newItems.push(item);
       }
     }
-    const categoryCounts = new Map();
+
+    const readyItems = [];
     for (const item of newItems) {
+      const file = item.file;
+      try {
+        showMessage(deepStorageBulkStatusElement, "Envoi de la couverture de « " + file.title + " » vers " + (file.coverProvider === "cloudinary" ? "Cloudinary" : "ImageKit") + "…");
+        const uploaded = file.coverProvider === "cloudinary"
+          ? await uploadToCloudinary(file.coverFile, "image", deepStorageBulkStatusElement)
+          : await uploadToImageKit(file.coverFile, deepStorageBulkStatusElement);
+        const thumbnailUrl = uploaded.url || uploaded.secure_url;
+        if (!thumbnailUrl) throw new Error("L'hébergeur n'a pas renvoyé l'URL de la couverture.");
+        item.cover = {
+          url: thumbnailUrl,
+          provider: file.coverProvider || "imagekit",
+          cloudinaryPublicId: uploaded.public_id || null,
+          imageKitFileId: uploaded.fileId || null
+        };
+        file.error = "";
+        readyItems.push(item);
+      } catch (coverError) {
+        file.error = "Couverture non envoyée : " + (coverError.message || String(coverError)) + " · Cette vidéo reste dans la sélection.";
+      }
+    }
+
+    const categoryCounts = new Map();
+    for (const item of readyItems) {
       const key = item.file.categoryId || "__root__";
       categoryCounts.set(key, (categoryCounts.get(key) || 0) + 1);
     }
     const categoryPositions = new Map();
     const categoryBases = new Map();
-    const rows = newItems.map((item) => {
+    const rows = readyItems.map((item) => {
       const file = item.file;
       const categoryId = file.categoryId || null;
       const key = categoryId || "__root__";
@@ -945,10 +1034,10 @@ async function publishSelectedDeepStorageFiles() {
         cloudinary_public_id: null,
         playback_url: item.link,
         download_url: item.link,
-        thumbnail_url: null,
-        thumbnail_provider: null,
-        thumbnail_cloudinary_public_id: null,
-        thumbnail_imagekit_file_id: null,
+        thumbnail_url: item.cover.url,
+        thumbnail_provider: item.cover.provider,
+        thumbnail_cloudinary_public_id: item.cover.cloudinaryPublicId,
+        thumbnail_imagekit_file_id: item.cover.imageKitFileId,
         format: String(file.name).split(".").pop()?.toLowerCase() || null,
         subtitle_vtt: null,
         subtitle_language: null,
@@ -968,16 +1057,19 @@ async function publishSelectedDeepStorageFiles() {
       }
       insertedCount = rows.length;
     }
-    const completedFiles = [...newItems.map((item) => item.file), ...skippedItems];
-    for (const file of completedFiles) selectedDeepStorageFiles.delete(String(file.id));
+    const completedFiles = [...readyItems.map((item) => item.file), ...skippedItems];
+    for (const file of completedFiles) {
+      if(file.coverPreviewUrl)URL.revokeObjectURL(file.coverPreviewUrl);
+      selectedDeepStorageFiles.delete(String(file.id));
+    }
     const completedIds = new Set(completedFiles.map((file) => String(file.id)));
     for (const checkbox of deepStorageFilesList.querySelectorAll("[data-deepstorage-file-id]")) {
       if (completedIds.has(checkbox.dataset.deepstorageFileId)) checkbox.checked = false;
     }
     renderDeepStorageBulkQueue();
     await loadAdminVideos();
-    const failedCount = queuedFiles.length - successfulFiles.length;
-    let message = "✓ " + insertedCount + " vidéo(s) ajoutée(s) à la bibliothèque.";
+    const failedCount = queuedFiles.length - completedFiles.length;
+    let message = "✓ " + insertedCount + " vidéo(s) ajoutée(s) à la bibliothèque avec leur couverture.";
     if (skippedCount) message += " " + skippedCount + " déjà présente(s), ignorée(s).";
     if (failedCount) message += " " + failedCount + " en échec : elles restent dans la sélection pour réessayer.";
     showMessage(deepStorageBulkStatusElement, message);
@@ -988,6 +1080,17 @@ async function publishSelectedDeepStorageFiles() {
     renderDeepStorageBulkQueue();
   }
 }
+
+deepStorageBulkPublishButton?.addEventListener("click", publishSelectedDeepStorageFiles);
+deepStorageBulkClearButton?.addEventListener("click", () => {
+  if(deepStorageBulkPublishing)return;
+  for(const file of selectedDeepStorageFiles.values())if(file.coverPreviewUrl)URL.revokeObjectURL(file.coverPreviewUrl);
+  const removedIds=new Set(Array.from(selectedDeepStorageFiles.keys()).map(String));
+  selectedDeepStorageFiles.clear();
+  for(const checkbox of deepStorageFilesList.querySelectorAll("[data-deepstorage-file-id]"))if(removedIds.has(checkbox.dataset.deepstorageFileId))checkbox.checked=false;
+  renderDeepStorageBulkQueue();
+  showMessage(deepStorageBulkStatusElement,"Sélection groupée vidée.");
+});
 
 async function loadDeepStorageFiles(path = deepStorageCurrentPath, offset = 0, append = false) {
   if (!deepStorageStatus.available) {
@@ -1053,7 +1156,7 @@ async function loadDeepStorageFiles(path = deepStorageCurrentPath, offset = 0, a
           }
           selectedDeepStorageFiles.set(fileId, {
             id: fileId, name: fileName, size: file.size, link: directUrl.toString(), path,
-            title: fileName.replace(/\.[^.]+$/, ""), categoryId: null, error: ""
+            title: fileName.replace(/\.[^.]+$/, ""), categoryId: null, coverProvider: "imagekit", coverFile: null, coverPreviewUrl: null, error: ""
           });
         } else {
           selectedDeepStorageFiles.delete(fileId);
@@ -3683,6 +3786,7 @@ function formatFileSize(bytes) {
 }
 
 async function uploadToCloudinary(file, resourceType, progressMessage) {
+  const targetMessage = progressMessage || videoMessage;
   if (resourceType === "video" && file.size > 6 * 1024 * 1024) {
     return await uploadVideoInChunks(file);
   }
@@ -3691,7 +3795,7 @@ async function uploadToCloudinary(file, resourceType, progressMessage) {
   if (resourceType === "image") {
     const pngBlob = await convertJpegToPng(file);
     uploadData.append("file", pngBlob, "zeno-cover.png");
-    showMessage(videoMessage, "Couverture convertie en PNG. Envoi vers Cloudinary...");
+    showMessage(targetMessage, "Couverture convertie en PNG. Envoi vers Cloudinary...");
   } else {
     uploadData.append("file", file, file.name);
   }
@@ -3709,9 +3813,9 @@ async function uploadToCloudinary(file, resourceType, progressMessage) {
     xhr.upload.addEventListener("progress", event => {
       if (event.lengthComputable) {
         const percent = Math.round((event.loaded / event.total) * 100);
-        showMessage(videoMessage, `Envoi de la ${label} vers Cloudinary : ${percent}%`);
+        showMessage(targetMessage, `Envoi de la ${label} vers Cloudinary : ${percent}%`);
       } else {
-        showMessage(videoMessage, `Envoi de la ${label} vers Cloudinary en cours…`);
+        showMessage(targetMessage, `Envoi de la ${label} vers Cloudinary en cours…`);
       }
     });
 
