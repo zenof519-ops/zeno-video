@@ -3099,6 +3099,51 @@ async function saveVideoCategory(video, select, button) {
   await loadAdminVideos();
 }
 
+async function renameCategoryVideosByPosition(category, button) {
+  const orderedVideos = adminVideosCache
+    .filter(video => video.category_id === category.id)
+    .sort((a, b) =>
+      (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0) ||
+      (Date.parse(b.created_at || "") || 0) - (Date.parse(a.created_at || "") || 0)
+    );
+  if (!orderedVideos.length) {
+    showMessage(videoMessage, "Ce dossier ne contient aucune vidéo à renommer.");
+    return;
+  }
+
+  const lastEpisode = String(orderedVideos.length).padStart(2, "0");
+  const confirmed = window.confirm(
+    "Renommer les " + orderedVideos.length + " vidéos de « " + category.name +
+    " » selon leur ordre actuel ?\\n\\n" +
+    "Les titres deviendront « Épisode 01 » jusqu'à « Épisode " + lastEpisode +
+    " ». Les fichiers, couvertures, liens et positions ne seront pas modifiés."
+  );
+  if (!confirmed) return;
+
+  button.disabled = true;
+  let renamed = 0;
+  try {
+    for (let index = 0; index < orderedVideos.length; index++) {
+      const episodeTitle = "Épisode " + String(index + 1).padStart(2, "0");
+      const { error } = await db.from("videos")
+        .update({ title: episodeTitle })
+        .eq("id", orderedVideos[index].id);
+      if (error) {
+        throw new Error("Arrêt après " + renamed + "/" + orderedVideos.length +
+          " vidéo(s). Échec sur la position " + (index + 1) + " : " + error.message);
+      }
+      renamed++;
+    }
+    showMessage(videoMessage, "✓ " + renamed + " titre(s) renommé(s) selon l'ordre du dossier.");
+    await loadAdminVideos();
+  } catch (error) {
+    showMessage(videoMessage, "Renommage incomplet : " + error.message);
+    await loadAdminVideos();
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function loadAdminVideos() {
   showMessage(videoMessage, "Chargement des vidéos...");
   videoList.innerHTML = "";
@@ -4826,8 +4871,8 @@ videoForm.addEventListener("submit", async (event) => {
       thumbnail_imagekit_file_id: thumbnailImageKitFileId,
       format: ["cloudinary", "r2"].includes(provider) ? videoFormat : null,
       subtitle_vtt: effectiveSubtitleVtt,
-      subtitle_language: subtitleLabel ? "fr" : null,
-      subtitle_label: subtitleLabel,
+      subtitle_language: editingVideo?.subtitle_language || "fr",
+      subtitle_label: subtitleLabel || "Français",
       mux_upload_id: provider === "mux" ? (editingVideo?.mux_upload_id || null) : null,
       mux_asset_id: provider === "mux" ? (editingVideo?.mux_asset_id || null) : null,
       mux_playback_id: provider === "mux" ? (editingVideo?.mux_playback_id || null) : null,
