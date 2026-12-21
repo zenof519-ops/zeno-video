@@ -507,40 +507,61 @@ async function loadVideo() {
       media.addEventListener("error", () => {
         console.error("Erreur de lecture DeepStorage :", media.error);
       });
-      const subtitleControls = document.createElement("div");
-      subtitleControls.className = "subtitle-controls";
-      subtitleControls.style.cssText = "display:flex;align-items:center;gap:8px;margin:10px 0;color:inherit;";
-      const subtitleLabel = document.createElement("label");
-      subtitleLabel.textContent = "Sous-titres : ";
-      const subtitleSelect = document.createElement("select");
-      subtitleSelect.setAttribute("aria-label", "Choisir les sous-titres");
-      subtitleSelect.style.cssText = "max-width:100%;padding:8px;border-radius:8px;background:#211b35;color:inherit;border:1px solid #76649a;";
-      const offOption = document.createElement("option");
-      offOption.value = "off";
-      offOption.textContent = "Désactivés";
-      subtitleSelect.appendChild(offOption);
-      if (subtitleTrack) {
-        const onOption = document.createElement("option");
-        onOption.value = "fr";
-        onOption.textContent = video.subtitle_label || "Français";
-        subtitleSelect.appendChild(onOption);
-        subtitleSelect.value = "fr";
-      } else {
+      const isIntegratedFrench = !subtitleTrack && video.subtitle_label === "Français intégrés";
+      if (isIntegratedFrench) {
+        const subtitleControls = document.createElement("div");
+        subtitleControls.className = "subtitle-controls";
+        subtitleControls.style.cssText = "display:flex;align-items:center;gap:8px;margin:10px 0;color:inherit;";
+        const subtitleLabel = document.createElement("label");
+        subtitleLabel.textContent = "Sous-titres : ";
+        const subtitleSelect = document.createElement("select");
+        subtitleSelect.setAttribute("aria-label", "Sous-titres intégrés");
         subtitleSelect.disabled = true;
-      }
-      subtitleSelect.addEventListener("change", () => {
-        if (!media.textTracks) return;
-        for (const track of media.textTracks) track.mode = "disabled";
-        if (subtitleSelect.value !== "off" && media.textTracks.length) media.textTracks[0].mode = "showing";
-      });
-      subtitleLabel.appendChild(subtitleSelect);
-      subtitleControls.appendChild(subtitleLabel);
-      wrap.replaceChildren(media, subtitleControls);
-      if (!subtitleTrack) {
-        const subtitleNote = document.createElement("p");
-        subtitleNote.className = "stats-note";
-        subtitleNote.textContent = "Aucun fichier de sous-titres français n’est encore associé à cet épisode. Ajoute son fichier SRT ou VTT depuis l’administration.";
-        wrap.appendChild(subtitleNote);
+        subtitleSelect.style.cssText = "max-width:100%;padding:8px;border-radius:8px;background:#211b35;color:inherit;border:1px solid #76649a;";
+        const integratedOption = document.createElement("option");
+        integratedOption.value = "integrated";
+        integratedOption.textContent = video.subtitle_label || "Français intégrés";
+        subtitleSelect.appendChild(integratedOption);
+        subtitleSelect.value = "integrated";
+        subtitleLabel.appendChild(subtitleSelect);
+        subtitleControls.appendChild(subtitleLabel);
+        wrap.replaceChildren(media, subtitleControls);
+      } else {
+        const subtitleControls = document.createElement("div");
+        subtitleControls.className = "subtitle-controls";
+        subtitleControls.style.cssText = "display:flex;align-items:center;gap:8px;margin:10px 0;color:inherit;";
+        const subtitleLabel = document.createElement("label");
+        subtitleLabel.textContent = "Sous-titres : ";
+        const subtitleSelect = document.createElement("select");
+        subtitleSelect.setAttribute("aria-label", "Choisir les sous-titres");
+        subtitleSelect.style.cssText = "max-width:100%;padding:8px;border-radius:8px;background:#211b35;color:inherit;border:1px solid #76649a;";
+        const offOption = document.createElement("option");
+        offOption.value = "off";
+        offOption.textContent = "Désactivés";
+        subtitleSelect.appendChild(offOption);
+        if (subtitleTrack) {
+          const onOption = document.createElement("option");
+          onOption.value = "fr";
+          onOption.textContent = video.subtitle_label || "Français";
+          subtitleSelect.appendChild(onOption);
+          subtitleSelect.value = "fr";
+        } else {
+          subtitleSelect.disabled = true;
+        }
+        subtitleSelect.addEventListener("change", () => {
+          if (!media.textTracks) return;
+          for (const track of media.textTracks) track.mode = "disabled";
+          if (subtitleSelect.value !== "off" && media.textTracks.length) media.textTracks[0].mode = "showing";
+        });
+        subtitleLabel.appendChild(subtitleSelect);
+        subtitleControls.appendChild(subtitleLabel);
+        wrap.replaceChildren(media, subtitleControls);
+        if (!subtitleTrack) {
+          const subtitleNote = document.createElement("p");
+          subtitleNote.className = "stats-note";
+          subtitleNote.textContent = "Aucun fichier de sous-titres français n’est encore associé à cet épisode. Ajoute son fichier SRT ou VTT depuis l’administration.";
+          wrap.appendChild(subtitleNote);
+        }
       }
       media.addEventListener("emptied", () => { if (subtitleUrl) URL.revokeObjectURL(subtitleUrl); }, { once: true });
       downloadButton.href = video.download_url || video.playback_url;
