@@ -3236,6 +3236,22 @@ async function loadAdminVideos() {
       });
       navigation.append(reverseOrderButton);
     }
+
+    const categoryVideoCount = adminVideosCache.filter(video => video.category_id === currentCategory.id).length;
+    if (categoryVideoCount > 0) {
+      const renameTitlesButton = document.createElement("button");
+      renameTitlesButton.type = "button";
+      renameTitlesButton.className = "alt category-reverse-order";
+      renameTitlesButton.textContent = "🔢 Renommer selon l'ordre";
+      renameTitlesButton.setAttribute(
+        "aria-label",
+        "Renommer les vidéos de " + currentCategory.name + " selon leur position"
+      );
+      renameTitlesButton.addEventListener("click", () =>
+        renameCategoryVideosByPosition(currentCategory, renameTitlesButton)
+      );
+      navigation.append(renameTitlesButton);
+    }
     videoList.append(navigation);
   } else {
     const heading = document.createElement("p");
