@@ -80,8 +80,8 @@
   const isChristmasGreeting = month === 11 && day >= 25 && day <= 31;
   if (isChristmasSeason) document.body.classList.add("zeno-christmas");
   if (isChristmasGreeting) document.body.classList.add("zeno-christmas-special");
-  const isNewYearWeek = month === 0 && day >= 1 && day <= 7;
-  if (isNewYearWeek) document.body.classList.add("zeno-new-year");
+  if (month === 0) document.body.classList.add("zeno-new-year");
+  if (month === 0 && day > 7) document.body.classList.remove("zeno-new-year");
   const year = document.getElementById("zeno-copyright-year");
   if (year) year.textContent = String(now.getFullYear());
 
