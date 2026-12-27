@@ -925,11 +925,7 @@ body::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3
 .zeno-carousel-cta{display:inline-flex;align-items:center;gap:14px;min-height:43px;padding:10px 16px;border:1px solid rgba(255,255,255,.38);border-radius:12px;background:linear-gradient(105deg,#55d9f2,#a77cff 52%,#ed4bb7);color:#140e20;font-size:.86rem;font-weight:900;text-shadow:none;box-shadow:0 7px 22px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.55);transition:transform .2s ease,filter .2s ease,box-shadow .2s ease}
 .zeno-carousel-cta b{display:grid;place-items:center;width:23px;height:23px;border-radius:7px;background:rgba(16,13,27,.15);font-size:1.1rem}
 .zeno-carousel-cta:hover{transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 10px 26px rgba(0,0,0,.38)}
-.zeno-carousel-bottom{position:relative;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px 9px;background:linear-gradient(90deg,rgba(20,15,34,.98),rgba(39,20,55,.98),rgba(20,15,34,.98));border-radius:0 0 21px 21px}
-.zeno-carousel-pagination{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.zeno-carousel-dot{width:8px;height:8px;min-width:8px;min-height:8px;margin:0;padding:0;border:0;border-radius:99px;background:rgba(199,189,212,.4);box-shadow:none;transition:width .25s ease,background .25s ease}
-.zeno-carousel-dot:hover{transform:none;box-shadow:none}
-.zeno-carousel-dot.is-active{width:25px;background:linear-gradient(90deg,var(--zeno-cyan),var(--zeno-magenta));box-shadow:0 0 12px rgba(85,217,242,.45)}
+.zeno-carousel-bottom{position:relative;z-index:3;display:flex;align-items:center;justify-content:flex-end;gap:12px;min-height:48px;padding:7px 12px;background:linear-gradient(90deg,rgba(20,15,34,.98),rgba(39,20,55,.98),rgba(20,15,34,.98));border-radius:0 0 21px 21px}
 .zeno-carousel-controls{display:flex;align-items:center;gap:6px}
 .zeno-carousel-counter{min-width:38px;margin-right:3px;color:#d6c8e4;font-size:.72rem;font-variant-numeric:tabular-nums;text-align:center}
 .zeno-carousel-controls button{display:grid;place-items:center;width:34px;height:34px;min-height:34px;margin:0;padding:0;border:1px solid rgba(177,140,220,.35);border-radius:10px;background:rgba(255,255,255,.055);color:#fff;font-size:1.25rem;box-shadow:none}
@@ -953,7 +949,7 @@ body::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3
  .zeno-carousel-copy h3{font-size:clamp(1.18rem,5.5vw,1.55rem);line-height:1.12;margin-bottom:7px}
  .zeno-carousel-copy p{-webkit-line-clamp:2;font-size:.76rem;line-height:1.4;margin-bottom:9px}
  .zeno-carousel-cta{min-height:35px;padding:7px 11px;font-size:.76rem}
- .zeno-carousel-bottom{padding:10px 10px 8px}
+ .zeno-carousel-bottom{min-height:44px;padding:6px 9px}
  .zeno-carousel-controls{gap:4px}
  .zeno-carousel-controls button{width:31px;height:31px;min-height:31px;border-radius:9px}
  .zeno-carousel-counter{font-size:.68rem;min-width:32px}
