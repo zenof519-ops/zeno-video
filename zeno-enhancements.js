@@ -109,24 +109,37 @@
       burst.style.left = point.x;
       burst.style.top = point.y;
       burst.style.setProperty("--burst-delay", point.delay);
-      for (let i = 0; i < 26; i++) {
-        const angle = (Math.PI * 2 * i) / 26 + (burstIndex * 0.19);
-        const radius = 35 + ((i * 17 + burstIndex * 11) % 39);
-        const dx = Math.cos(angle) * radius;
-        const dy = Math.sin(angle) * radius;
-        const particle = document.createElement("i");
-        particle.className = "ny-firework-particle " + (i % 4 === 0 ? "round" : i % 3 === 0 ? "long" : "");
-        particle.style.setProperty("--dx", dx.toFixed(1) + "px");
-        particle.style.setProperty("--dy", dy.toFixed(1) + "px");
-        particle.style.setProperty("--dx2", (dx * 1.17).toFixed(1) + "px");
-        particle.style.setProperty("--dy2", (dy * 1.17).toFixed(1) + "px");
-        particle.style.setProperty("--turn", (i * 47) + "deg");
-        const color = palette[(i + burstIndex * 3) % palette.length];
-        particle.style.setProperty("--particle-color", color);
-        particle.style.setProperty("--particle-glow", color + "cc");
-        particle.style.setProperty("--burst-delay", point.delay);
-        burst.append(particle);
-      }
+
+      // Three perfectly concentric rings: each ring shares the same centre,
+      // with evenly spaced particles and a small coordinated rotation.
+      const core = document.createElement("span");
+      core.className = "ny-firework-core";
+      core.style.setProperty("--burst-delay", point.delay);
+      burst.append(core);
+
+      const rings = [
+        { count: 16, radius: 28, delay: "0s" },
+        { count: 24, radius: 51, delay: "0.07s" },
+        { count: 32, radius: 74, delay: "0.14s" }
+      ];
+      rings.forEach((spec, ringIndex) => {
+        const ring = document.createElement("div");
+        ring.className = "ny-firework-ring";
+        ring.style.setProperty("--ring-radius", spec.radius + "px");
+        ring.style.setProperty("--ring-delay", spec.delay);
+        for (let i = 0; i < spec.count; i++) {
+          const angle = (Math.PI * 2 * i) / spec.count;
+          const particle = document.createElement("i");
+          particle.className = "ny-firework-particle " + (i % 4 === 0 ? "round" : i % 3 === 0 ? "long" : "");
+          particle.style.setProperty("--px", (Math.cos(angle) * spec.radius).toFixed(2) + "px");
+          particle.style.setProperty("--py", (Math.sin(angle) * spec.radius).toFixed(2) + "px");
+          const color = palette[(Math.floor(i / (spec.count / palette.length)) + ringIndex * 2 + burstIndex) % palette.length];
+          particle.style.setProperty("--particle-color", color);
+          particle.style.setProperty("--particle-glow", color + "cc");
+          ring.append(particle);
+        }
+        burst.append(ring);
+      });
       layer.append(burst);
     });
     document.body.prepend(layer);
