@@ -7,7 +7,7 @@
   <title>Zeno Video</title>
   <script src="posthog-config.js" defer></script>
   <script src="posthog.js?v=4" defer></script>
-  <link rel="stylesheet" href="style.css?v=40">
+  <link rel="stylesheet" href="style.css?v=41">
 <script is:inline>
       (() => {
         const isCategoryView = new URLSearchParams(window.location.search).has('category');
@@ -26,7 +26,7 @@
   <script src="videos.js" defer></script>
   <script src="library-menu.js?v=3" defer></script>
   <script src="library.js?v=50" defer></script>
-  <script src="zeno-enhancements.js?v=7" defer></script>
+  <script src="zeno-enhancements.js?v=8" defer></script>
 </head>
 <body>
   <div class="zeno-christmas-lights" aria-hidden="true"></div>
@@ -108,7 +108,8 @@
           <g class="christmas-greeting-sparkles" aria-hidden="true"><path d="M112 44 V54 M107 49 H117 M302 44 V54 M297 49 H307 M210 15 V25 M205 20 H215" /><circle cx="132" cy="32" r="2"/><circle cx="286" cy="32" r="2"/></g>
         </svg>
       </div>
-    <p class="eyebrow">LA GALERIE VIDÉO</p>
+    <section class="new-year-hero" aria-label="Célébration du Nouvel An 2027"><div class="new-year-fireworks new-year-fireworks-left" aria-hidden="true"></div><div class="new-year-fireworks new-year-fireworks-right" aria-hidden="true"></div><div class="new-year-ribbon new-year-ribbon-left" aria-hidden="true"></div><div class="new-year-ribbon new-year-ribbon-right" aria-hidden="true"></div><div class="new-year-hero-inner"><p class="new-year-kicker"><span></span> ÉDITION SPÉCIALE · ZENO VIDEO <span></span></p><h2 class="new-year-title">BONNE ANNÉE <strong>2027</strong></h2><p class="new-year-subtitle">Une nouvelle année, de nouvelles aventures</p><div class="new-year-emblem" aria-hidden="true"><span>Z</span><small>ZENO VIDEO</small></div><div class="new-year-stars" aria-hidden="true">✦ ✧ ✦ ✧ ✦</div></div><div class="new-year-bottom-ornament" aria-hidden="true"><span></span><b>✦</b><span></span></div></section>
+      <p class="eyebrow">LA GALERIE VIDÉO</p>
     <h1>Bienvenue dans<br><em>ma vidéothèque.</em></h1>
     <p class="intro">Retrouve ici les vidéos disponibles et partage leur lecteur en un seul lien.</p>
     <section class="global-search" aria-label="Recherche globale"><label for="zeno-global-search">Rechercher dans toute la bibliothèque</label><div class="global-search-field"><span aria-hidden="true">⌕</span><input id="zeno-global-search" type="search" placeholder="Un animé, un dossier, un sous-dossier, un épisode…" autocomplete="off"><button id="zeno-search-clear" type="button" aria-label="Effacer la recherche">×</button></div><div id="zeno-search-results" class="zeno-search-results" aria-live="polite" hidden></div></section>
