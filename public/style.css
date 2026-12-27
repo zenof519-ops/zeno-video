@@ -1065,3 +1065,134 @@ body::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3
 @keyframes ny-glow{0%,100%{opacity:.65;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}@keyframes ny-firework{0%,100%{opacity:.42}50%{opacity:.95;filter:drop-shadow(0 0 13px #ffd27c)}}
 @media(max-width:600px){.zeno-new-year .new-year-hero{min-height:300px;margin-bottom:25px;padding:34px 13px 48px;border-radius:18px}.zeno-new-year .new-year-title{font-size:clamp(28px,8vw,42px);letter-spacing:1.5px}.zeno-new-year .new-year-title strong{font-size:clamp(68px,19vw,100px);letter-spacing:1px}.zeno-new-year .new-year-kicker{font-size:8px;letter-spacing:1.6px;gap:7px}.zeno-new-year .new-year-subtitle{max-width:220px;margin:13px auto 0;font-size:15px}.zeno-new-year .new-year-emblem{right:12px;bottom:8px;width:58px;height:58px}.zeno-new-year .new-year-emblem span{font-size:35px}.zeno-new-year .new-year-emblem small{font-size:5px;margin-top:-10px}.zeno-new-year .new-year-fireworks{top:10%;width:105px;opacity:.48}.zeno-new-year .new-year-ribbon{width:48%;top:35%;opacity:.45}}
 @media(prefers-reduced-motion:reduce){.new-year-stars,.new-year-fireworks{animation:none!important}}
+
+/* Nouvel An 2027 — identité indépendante de Noël : feux d'artifice et arc-en-ciel violet dominant. */
+.zeno-new-year .zeno-christmas-lights,
+.zeno-new-year .christmas-greeting,
+.zeno-new-year .site-header .zeno-santa-peek,
+.zeno-new-year .zeno-santa-peek,
+.zeno-new-year .christmas-decoration,
+.zeno-new-year .snowflakes,
+.zeno-new-year .snowflake{display:none!important}
+
+/* Neutralise aussi les couches de neige et les têtes de Zeno en bonnet héritées du thème de Noël. */
+.zeno-new-year:before,
+.zeno-new-year:after{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background-image:none!important;
+  filter:none!important;
+  opacity:1;
+}
+.zeno-new-year:before{
+  background:
+    radial-gradient(circle at 13% 18%,rgba(167,139,250,.17),transparent 22%),
+    radial-gradient(circle at 83% 24%,rgba(236,72,153,.13),transparent 23%),
+    radial-gradient(circle at 54% 72%,rgba(99,102,241,.14),transparent 28%),
+    linear-gradient(145deg,#0b0718,#1c1036 48%,#0b081b)!important;
+}
+.zeno-new-year:after{
+  background:
+    radial-gradient(circle at 13% 18%,rgba(255,255,255,.9) 0 1px,transparent 2px),
+    radial-gradient(circle at 13% 18%,rgba(167,139,250,.95) 0 2px,transparent 4px),
+    repeating-conic-gradient(from 0deg at 13% 18%,transparent 0deg 5deg,rgba(167,139,250,.9) 5.5deg 6deg,transparent 6.5deg 15deg),
+    radial-gradient(circle at 82% 22%,rgba(255,255,255,.95) 0 1px,transparent 2px),
+    radial-gradient(circle at 82% 22%,rgba(244,114,182,.95) 0 2px,transparent 4px),
+    repeating-conic-gradient(from 9deg at 82% 22%,transparent 0deg 5deg,rgba(244,114,182,.85) 5.5deg 6deg,transparent 6.5deg 15deg),
+    radial-gradient(circle at 55% 63%,rgba(255,255,255,.95) 0 1px,transparent 2px),
+    radial-gradient(circle at 55% 63%,rgba(96,165,250,.95) 0 2px,transparent 4px),
+    repeating-conic-gradient(from 4deg at 55% 63%,transparent 0deg 5deg,rgba(96,165,250,.85) 5.5deg 6deg,transparent 6.5deg 15deg)!important;
+  opacity:.28;
+  background-size:100% 100%;
+  animation:ny-background-fireworks 12s ease-in-out infinite alternate;
+}
+@keyframes ny-background-fireworks{
+  0%{opacity:.18;transform:scale(.98)}
+  50%{opacity:.38;transform:scale(1)}
+  100%{opacity:.24;transform:scale(1.015)}
+}
+
+/* Palette arc-en-ciel lumineuse, avec le violet nettement dominant. */
+.zeno-new-year{
+  --ny-rainbow:linear-gradient(100deg,#a78bfa 0%,#8b5cf6 36%,#6366f1 53%,#38bdf8 67%,#ec4899 80%,#fb923c 90%,#facc15 96%,#a78bfa 100%);
+}
+.zeno-new-year .site-header,
+.zeno-new-year header{
+  border-bottom-color:rgba(167,139,250,.5);
+  box-shadow:0 8px 32px rgba(0,0,0,.42),0 1px 0 rgba(167,139,250,.2);
+}
+.zeno-new-year .site-header:after{
+  background:linear-gradient(90deg,transparent,#a78bfa,#6366f1,#ec4899,#a78bfa,transparent);
+  box-shadow:0 0 16px rgba(139,92,246,.65);
+}
+.zeno-new-year .brand b{
+  border-color:#a78bfa;
+  background:linear-gradient(145deg,#c4b5fd,#8b5cf6 58%,#4c1d95);
+  color:#fff;
+  box-shadow:0 0 20px rgba(139,92,246,.55),inset 0 1px 4px rgba(255,255,255,.35);
+}
+.zeno-new-year .site-footer{border-top-color:rgba(167,139,250,.35)}
+.zeno-new-year .card,
+.zeno-new-year .global-search,
+.zeno-new-year .faq-section details{border-color:rgba(167,139,250,.3)}
+.zeno-new-year .card:hover{border-color:rgba(196,181,253,.8);box-shadow:0 16px 38px rgba(91,33,182,.2),0 0 20px rgba(167,139,250,.16)}
+.zeno-new-year .eyebrow,
+.zeno-new-year .section-title h2{color:#c4b5fd}
+.zeno-new-year .new-year-hero{
+  border-color:rgba(167,139,250,.72);
+  background:
+    radial-gradient(ellipse at 50% 42%,rgba(139,92,246,.24),transparent 36%),
+    radial-gradient(ellipse at 50% 100%,rgba(236,72,153,.16),transparent 54%),
+    linear-gradient(135deg,rgba(20,10,43,.98),rgba(44,20,83,.94) 52%,rgba(12,8,31,.98));
+  box-shadow:0 22px 60px rgba(0,0,0,.45),0 0 0 4px rgba(167,139,250,.09),inset 0 0 45px rgba(167,139,250,.1);
+}
+.zeno-new-year .new-year-hero:before{
+  border-color:rgba(196,181,253,.3);
+  background:
+    radial-gradient(circle at 8% 18%,#c4b5fd 0 1px,transparent 2px),
+    radial-gradient(circle at 92% 23%,#f0abfc 0 1px,transparent 2px),
+    radial-gradient(circle at 12% 82%,#7dd3fc 0 1px,transparent 2px),
+    radial-gradient(circle at 88% 80%,#f9a8d4 0 1px,transparent 2px);
+}
+.zeno-new-year .new-year-kicker,
+.zeno-new-year .new-year-title,
+.zeno-new-year .new-year-title strong,
+.zeno-new-year .new-year-subtitle,
+.zeno-new-year .new-year-emblem span,
+.zeno-new-year .new-year-emblem small,
+.zeno-new-year .new-year-stars,
+.zeno-new-year .new-year-bottom-ornament{
+  color:transparent;
+  background:var(--ny-rainbow);
+  background-clip:text;
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  text-shadow:0 0 16px rgba(139,92,246,.42);
+}
+.zeno-new-year .new-year-title strong{
+  filter:drop-shadow(0 0 12px rgba(139,92,246,.65)) drop-shadow(0 0 22px rgba(236,72,153,.25));
+}
+.zeno-new-year .new-year-kicker span,
+.zeno-new-year .new-year-bottom-ornament span{
+  background:linear-gradient(90deg,transparent,#a78bfa,#6366f1,#ec4899,transparent);
+}
+.zeno-new-year .new-year-emblem{
+  border-color:#a78bfa;
+  background:radial-gradient(circle,#57318c,#170d29 72%);
+  box-shadow:0 0 0 5px rgba(167,139,250,.1),0 0 28px rgba(139,92,246,.42),inset 0 0 15px rgba(196,181,253,.2);
+}
+.zeno-new-year .new-year-emblem:before{border-color:rgba(196,181,253,.55)}
+.zeno-new-year .new-year-fireworks{
+  background:repeating-conic-gradient(from 0deg,transparent 0deg 5deg,rgba(196,181,253,.95) 5.4deg 5.9deg,transparent 6.2deg 15deg);
+  filter:drop-shadow(0 0 9px rgba(167,139,250,.95));
+}
+.zeno-new-year .new-year-ribbon{
+  border-top-color:rgba(167,139,250,.8);
+  filter:drop-shadow(0 0 7px rgba(139,92,246,.65));
+}
+.zeno-new-year .new-year-ribbon:after{border-top-color:rgba(196,181,253,.72)}
+.zeno-new-year .new-year-bottom-ornament b{color:#c4b5fd}
+@media(prefers-reduced-motion:reduce){.zeno-new-year:after{animation:none}}
