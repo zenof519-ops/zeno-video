@@ -112,7 +112,7 @@
     section.innerHTML = [
       '<div class="zeno-carousel-heading"><div><span class="zeno-carousel-kicker"><i></i> ✦ À LA UNE</span><p>Les dernières actualités à découvrir</p></div><span class="zeno-carousel-live"><b></b> ACTUALITÉS</span></div>',
       '<div class="zeno-carousel-shell"><div class="zeno-carousel-stage" aria-live="off"></div>',
-      '<div class="zeno-carousel-bottom"><div class="zeno-carousel-pagination" aria-label="Choisir une annonce"></div>',
+      '<div class="zeno-carousel-bottom">',
       '<div class="zeno-carousel-controls"><span class="zeno-carousel-counter" aria-live="polite">0 / 0</span><button type="button" class="zeno-carousel-prev" aria-label="Annonce précédente">‹</button><button type="button" class="zeno-carousel-next" aria-label="Annonce suivante">›</button><button type="button" class="zeno-carousel-pause" aria-label="Mettre le diaporama en pause" title="Pause">Ⅱ</button></div></div>',
       '<div class="zeno-carousel-progress" aria-hidden="true"><span></span></div></div>'
     ].join("");
@@ -120,7 +120,6 @@
     const libraryTitle = document.querySelector("#videos .section-title h2");
     if (libraryTitle) libraryTitle.textContent = "Mes vidéos";
     const stage = section.querySelector(".zeno-carousel-stage");
-    const pagination = section.querySelector(".zeno-carousel-pagination");
     const counter = section.querySelector(".zeno-carousel-counter");
     const progress = section.querySelector(".zeno-carousel-progress span");
     const pauseButton = section.querySelector(".zeno-carousel-pause");
@@ -193,10 +192,6 @@
       if (description.textContent) copy.append(description);
       copy.append(link); slide.append(backdrop, shade, copy); stage.replaceChildren(slide);
       counter.textContent = (active + 1) + " / " + items.length;
-      pagination.querySelectorAll("button").forEach((dot, i) => {
-        dot.classList.toggle("is-active", i === active);
-        dot.setAttribute("aria-current", i === active ? "true" : "false");
-      });
       drawProgress();
     }
     function show(next, manual = true) {
@@ -222,12 +217,6 @@
         ticker = null;
         return;
       }
-      pagination.replaceChildren();
-      items.forEach((item, i) => {
-        const dot = document.createElement("button"); dot.type = "button"; dot.className = "zeno-carousel-dot";
-        dot.setAttribute("aria-label", "Afficher l’annonce " + (i + 1));
-        dot.addEventListener("click", () => show(i)); pagination.append(dot);
-      });
       section.querySelector(".zeno-carousel-controls").classList.toggle("is-single", items.length < 2);
       readState();
       catchUp();
