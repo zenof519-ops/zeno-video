@@ -1367,37 +1367,50 @@ body::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3
 .zeno-new-year>.ny-fireworks-layer~main,
 .zeno-new-year>.ny-fireworks-layer~footer{position:relative;z-index:1}
 .ny-firework-burst{
-  position:absolute;width:clamp(100px,19vw,190px);aspect-ratio:1;
-  transform:translate(-50%,-50%);border-radius:50%;
-  animation:ny-burst-flash 3.6s ease-out infinite;
+  position:absolute;width:1px;height:1px;transform:translate(-50%,-50%);
+  border-radius:50%;pointer-events:none;
+}
+.ny-firework-core{
+  position:absolute;left:0;top:0;width:8px;height:8px;border-radius:50%;
+  transform:translate(-50%,-50%);
+  background:radial-gradient(circle,#fff 0 12%,#fff4c2 28%,rgba(255,211,107,.72) 48%,transparent 76%);
+  box-shadow:0 0 12px 5px rgba(255,232,174,.75),0 0 28px 10px rgba(255,190,90,.25);
+  animation:ny-core-flash 3.6s ease-out infinite;
   animation-delay:var(--burst-delay,0s);
 }
+.ny-firework-ring{
+  position:absolute;left:50%;top:50%;width:calc(var(--ring-radius) * 2);
+  height:calc(var(--ring-radius) * 2);border-radius:50%;
+  transform:translate(-50%,-50%) scale(.04) rotate(0deg);
+  transform-origin:50% 50%;opacity:0;
+  animation:ny-ring-bloom 3.6s cubic-bezier(.16,.72,.22,1) infinite;
+  animation-delay:calc(var(--burst-delay,0s) + var(--ring-delay,0s));
+  will-change:transform,opacity;
+}
 .ny-firework-particle{
-  position:absolute;left:50%;top:50%;width:4px;height:7px;border-radius:2px;
+  position:absolute;left:50%;top:50%;width:3px;height:7px;border-radius:2px;
   background:var(--particle-color,#ffd36b);
   box-shadow:0 0 5px 2px var(--particle-glow,rgba(255,211,107,.85)),0 0 13px var(--particle-glow,rgba(255,211,107,.55));
-  opacity:0;transform:translate(-50%,-50%) scale(.2);
-  animation:ny-particle-explode 3.6s cubic-bezier(.12,.62,.22,1) infinite;
-  animation-delay:var(--burst-delay,0s);
-  will-change:transform,opacity;
+  transform:translate(-50%,-50%) translate(var(--px),var(--py));
 }
 .ny-firework-particle.round{width:4px;height:4px;border-radius:50%}
 .ny-firework-particle.long{width:2px;height:9px}
-@keyframes ny-particle-explode{
-  0%,3%{opacity:0;transform:translate(-50%,-50%) scale(.15)}
-  9%{opacity:1;transform:translate(-50%,-50%) scale(1.35)}
-  62%{opacity:.95;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--turn)) scale(1)}
-  82%{opacity:.72;filter:brightness(1.8)}
-  100%{opacity:0;transform:translate(calc(-50% + var(--dx2)),calc(-50% + var(--dy2))) rotate(var(--turn)) scale(.28);filter:brightness(.8)}
+@keyframes ny-ring-bloom{
+  0%,3%{opacity:0;transform:translate(-50%,-50%) scale(.04) rotate(0deg)}
+  10%{opacity:1;transform:translate(-50%,-50%) scale(.2) rotate(8deg)}
+  62%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(48deg)}
+  82%{opacity:.82;transform:translate(-50%,-50%) scale(1.045) rotate(78deg);filter:brightness(1.9)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.1) rotate(104deg);filter:brightness(.8)}
 }
-@keyframes ny-burst-flash{
-  0%,4%,100%{filter:drop-shadow(0 0 0 rgba(255,255,255,0));}
-  9%{filter:drop-shadow(0 0 18px rgba(255,236,175,.42));}
-  22%{filter:drop-shadow(0 0 9px rgba(255,211,107,.25));}
+@keyframes ny-core-flash{
+  0%,4%,100%{opacity:0;transform:translate(-50%,-50%) scale(.2)}
+  9%{opacity:1;transform:translate(-50%,-50%) scale(1.8)}
+  18%{opacity:.55;transform:translate(-50%,-50%) scale(1)}
+  30%{opacity:0;transform:translate(-50%,-50%) scale(.5)}
 }
 @media(max-width:600px){
-  .ny-firework-burst{width:clamp(88px,26vw,135px)}
-  .ny-firework-particle{width:3px;height:6px}
+  .ny-firework-particle{width:2.5px;height:6px}
+  .ny-firework-particle.round{width:3.5px;height:3.5px}
 }
 @media(prefers-reduced-motion:reduce){
   .ny-firework-particle,.ny-firework-burst{animation:none!important;opacity:.55}
