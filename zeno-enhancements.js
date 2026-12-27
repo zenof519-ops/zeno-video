@@ -89,6 +89,49 @@
   } else {
     document.body.classList.remove("zeno-new-year");
   }
+
+  // Feux d'artifice en particules : éclats circulaires répartis sur tout l'arrière-plan.
+  if (document.body.classList.contains("zeno-new-year") && !document.querySelector(".ny-fireworks-layer")) {
+    const layer = document.createElement("div");
+    layer.className = "ny-fireworks-layer";
+    layer.setAttribute("aria-hidden", "true");
+    const palette = ["#ffd36b","#fff4c2","#ff7f86","#ffad69","#6ee7a8","#61d5ff","#a99aff","#f28bd4"];
+    const bursts = [
+      {x:"9%",y:"17%",delay:"-0.2s"},
+      {x:"84%",y:"23%",delay:"-1.4s"},
+      {x:"17%",y:"73%",delay:"-2.5s"},
+      {x:"82%",y:"76%",delay:"-0.8s"},
+      {x:"51%",y:"47%",delay:"-2.0s"}
+    ];
+    bursts.forEach((point, burstIndex) => {
+      const burst = document.createElement("div");
+      burst.className = "ny-firework-burst";
+      burst.style.left = point.x;
+      burst.style.top = point.y;
+      burst.style.setProperty("--burst-delay", point.delay);
+      for (let i = 0; i < 26; i++) {
+        const angle = (Math.PI * 2 * i) / 26 + (burstIndex * 0.19);
+        const radius = 35 + ((i * 17 + burstIndex * 11) % 39);
+        const dx = Math.cos(angle) * radius;
+        const dy = Math.sin(angle) * radius;
+        const particle = document.createElement("i");
+        particle.className = "ny-firework-particle " + (i % 4 === 0 ? "round" : i % 3 === 0 ? "long" : "");
+        particle.style.setProperty("--dx", dx.toFixed(1) + "px");
+        particle.style.setProperty("--dy", dy.toFixed(1) + "px");
+        particle.style.setProperty("--dx2", (dx * 1.17).toFixed(1) + "px");
+        particle.style.setProperty("--dy2", (dy * 1.17).toFixed(1) + "px");
+        particle.style.setProperty("--turn", (i * 47) + "deg");
+        const color = palette[(i + burstIndex * 3) % palette.length];
+        particle.style.setProperty("--particle-color", color);
+        particle.style.setProperty("--particle-glow", color + "cc");
+        particle.style.setProperty("--burst-delay", point.delay);
+        burst.append(particle);
+      }
+      layer.append(burst);
+    });
+    document.body.prepend(layer);
+  }
+
   const year = document.getElementById("zeno-copyright-year");
   if (year) year.textContent = String(now.getFullYear());
 
