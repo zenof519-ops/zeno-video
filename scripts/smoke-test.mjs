@@ -1,6 +1,6 @@
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 
-// Keep smoke checks aligned with cache-busted scripts and seasonal theme previews.
+// Keep smoke checks aligned with cache-busted scripts and seasonal theme previews and January activation window.
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
