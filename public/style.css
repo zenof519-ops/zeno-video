@@ -1353,3 +1353,52 @@ body::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3
     animation:none!important;
   }
 }
+
+
+/* Nouvel An 2027 — véritables explosions de particules, sans rayons statiques. */
+.zeno-new-year:after{content:none!important;display:none!important}
+.zeno-new-year .new-year-fireworks{display:none!important}
+.zeno-new-year .ny-fireworks-layer{
+  position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;
+  contain:strict;isolation:isolate;
+}
+.zeno-new-year>.ny-fireworks-layer~*{position:relative;z-index:1}
+.zeno-new-year>.ny-fireworks-layer~header,
+.zeno-new-year>.ny-fireworks-layer~main,
+.zeno-new-year>.ny-fireworks-layer~footer{position:relative;z-index:1}
+.ny-firework-burst{
+  position:absolute;width:clamp(100px,19vw,190px);aspect-ratio:1;
+  transform:translate(-50%,-50%);border-radius:50%;
+  animation:ny-burst-flash 3.6s ease-out infinite;
+  animation-delay:var(--burst-delay,0s);
+}
+.ny-firework-particle{
+  position:absolute;left:50%;top:50%;width:4px;height:7px;border-radius:2px;
+  background:var(--particle-color,#ffd36b);
+  box-shadow:0 0 5px 2px var(--particle-glow,rgba(255,211,107,.85)),0 0 13px var(--particle-glow,rgba(255,211,107,.55));
+  opacity:0;transform:translate(-50%,-50%) scale(.2);
+  animation:ny-particle-explode 3.6s cubic-bezier(.12,.62,.22,1) infinite;
+  animation-delay:var(--burst-delay,0s);
+  will-change:transform,opacity;
+}
+.ny-firework-particle.round{width:4px;height:4px;border-radius:50%}
+.ny-firework-particle.long{width:2px;height:9px}
+@keyframes ny-particle-explode{
+  0%,3%{opacity:0;transform:translate(-50%,-50%) scale(.15)}
+  9%{opacity:1;transform:translate(-50%,-50%) scale(1.35)}
+  62%{opacity:.95;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--turn)) scale(1)}
+  82%{opacity:.72;filter:brightness(1.8)}
+  100%{opacity:0;transform:translate(calc(-50% + var(--dx2)),calc(-50% + var(--dy2))) rotate(var(--turn)) scale(.28);filter:brightness(.8)}
+}
+@keyframes ny-burst-flash{
+  0%,4%,100%{filter:drop-shadow(0 0 0 rgba(255,255,255,0));}
+  9%{filter:drop-shadow(0 0 18px rgba(255,236,175,.42));}
+  22%{filter:drop-shadow(0 0 9px rgba(255,211,107,.25));}
+}
+@media(max-width:600px){
+  .ny-firework-burst{width:clamp(88px,26vw,135px)}
+  .ny-firework-particle{width:3px;height:6px}
+}
+@media(prefers-reduced-motion:reduce){
+  .ny-firework-particle,.ny-firework-burst{animation:none!important;opacity:.55}
+}
