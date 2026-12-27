@@ -956,7 +956,7 @@ body::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3
 }
 @media(prefers-reduced-motion:reduce){
  .zeno-carousel-slide,.zeno-carousel-backdrop img{animation:none}
- .zeno-carousel-cta,.zeno-carousel-dot{transition:none}
+ .zeno-carousel-cta{transition:none}
 }
 
 /* Finition éditoriale du carrousel : badge unique et titres premium */
