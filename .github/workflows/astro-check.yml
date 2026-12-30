@@ -17,7 +17,8 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  # Sépare les validations de PR des déploiements, et chaque branche de son propre groupe.
+  group: zeno-video-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
