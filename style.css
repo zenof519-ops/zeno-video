@@ -102,6 +102,62 @@ h2 { color: #fff4ff; }
   font-size: 42px;
   color: var(--zeno-gold);
 }
+.thumb.episode-default-thumb {
+  position:relative;
+  isolation:isolate;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  padding:12px 9% 12px 34%;
+  overflow:hidden;
+  background:
+    radial-gradient(circle at 20% 24%,rgba(85,217,242,.42),transparent 28%),
+    radial-gradient(circle at 84% 78%,rgba(237,75,183,.38),transparent 32%),
+    linear-gradient(132deg,#25163c 0%,#513078 48%,#171323 100%);
+  color:#fff;
+}
+.thumb.episode-default-thumb::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,216,77,.13) 52%,transparent 74%);
+}
+.thumb.episode-default-thumb .category-folder-zeno-head {
+  inset:auto;
+  left:7%;
+  top:50%;
+  width:42%;
+  height:88%;
+  transform:translateY(-50%);
+  background-position:center;
+  background-size:contain;
+  filter:drop-shadow(0 5px 8px rgba(0,0,0,.55));
+}
+.episode-default-label {
+  position:absolute;
+  right:9%;
+  top:18%;
+  color:#f4d77e;
+  font-size:clamp(10px,2.2vw,13px);
+  font-weight:900;
+  letter-spacing:.22em;
+  line-height:1;
+  text-shadow:0 2px 5px rgba(0,0,0,.65);
+}
+.episode-default-number {
+  position:relative;
+  z-index:1;
+  display:block;
+  color:#ffe08a;
+  font-size:clamp(48px,10vw,78px);
+  font-weight:950;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.07em;
+  line-height:.95;
+  text-shadow:0 3px 0 #6b451d,0 6px 14px rgba(0,0,0,.65),0 0 22px rgba(255,216,77,.3);
+  -webkit-text-stroke:1px rgba(255,255,255,.45);
+}
 .announcement-video-thumb .announcement-clock {
   position: relative;
   display: block;

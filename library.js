@@ -140,7 +140,7 @@ async function loadVideos() {
       return null;
     }
 
-    function makeCard(title, description, imageUrl, url, label, video = null, cardType = "normal", targetGrid = grid) {
+    function makeCard(title, description, imageUrl, url, label, video = null, cardType = "normal", targetGrid = grid, episodeNumber = null) {
       const card = document.createElement("article"); card.className = "card";
       const thumb = document.createElement("a"); thumb.className = "thumb"; thumb.href = url;
       const rememberAnnouncementPosition = event => {
@@ -155,6 +155,18 @@ async function loadVideos() {
         const hourHand = document.createElement("span"); hourHand.className = "announcement-clock-hand announcement-clock-hour";
         const minuteHand = document.createElement("span"); minuteHand.className = "announcement-clock-hand announcement-clock-minute";
         clock.append(hourHand, minuteHand); thumb.append(clock);
+      } else if (episodeNumber !== null && !imageUrl) {
+        thumb.classList.add("episode-default-thumb");
+        const zenoHead = document.createElement("span");
+        zenoHead.className = "category-folder-zeno-head";
+        zenoHead.setAttribute("aria-hidden", "true");
+        const episodeLabel = document.createElement("span");
+        episodeLabel.className = "episode-default-label";
+        episodeLabel.textContent = "ÉPISODE";
+        const episodeIndex = document.createElement("span");
+        episodeIndex.className = "episode-default-number";
+        episodeIndex.textContent = String(episodeNumber).padStart(2, "0");
+        thumb.append(zenoHead, episodeLabel, episodeIndex);
       } else { thumb.textContent = label === "À VENIR" ? "◷" : "▶"; }
       if (imageUrl) { thumb.style.backgroundImage = `url("${imageUrl}")`; thumb.style.backgroundSize = "cover"; thumb.style.backgroundPosition = "center"; }
       const badge = document.createElement("p"); badge.className = "eyebrow"; badge.textContent = label;
@@ -479,10 +491,12 @@ async function loadVideos() {
           }
         }, Boolean(access), access));
       }
-      for (const video of visibleVideos) {
+      visibleVideos.forEach((video, index) => {
         const url = getVideoPageUrl(video);
-        makeCard(video.title, video.description, video.thumbnail_url, url, "DISPONIBLE", video);
-      }
+        // L’index suit exactement l’ordre public du dossier (sort_order, puis created_at).
+        // Une couverture personnalisée reste prioritaire ; le numéro ne s’affiche que sur le modèle standard.
+        makeCard(video.title, video.description, video.thumbnail_url, url, "DISPONIBLE", video, "normal", grid, index + 1);
+      });
     }
 
     // Le bouton Retour Android déclenche popstate : on restaure alors
